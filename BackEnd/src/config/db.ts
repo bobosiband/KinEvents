@@ -46,9 +46,9 @@ const isTestMode = process.env.NODE_ENV === 'test'
 let client: MongoClient | null = null
 let mongoUri = process.env.MONGODB_URI?.trim()
 
-const DB_NAME = process.env.MONGODB_DB_NAME?.trim() || 'kinevents'
-const COLLECTION = 'datastore'
-const DOCUMENT_NAME = 'appdata'
+const dbName = process.env.MONGODB_DB_NAME?.trim() || 'kinevents'
+const legacyCollection = 'datastore'
+const legacyDocumentName = 'appdata'
 
 let data: DbSchema = {
   users: [],
@@ -162,8 +162,8 @@ export async function initData(): Promise<void> {
         }
       }
 
-      const collection = client.db(DB_NAME).collection(COLLECTION)
-      const saved = await collection.findOne({ name: DOCUMENT_NAME })
+      const collection = client.db(dbName).collection(legacyCollection)
+      const saved = await collection.findOne({ name: legacyDocumentName })
 
       if (saved) {
         data = normalizeDataShape(saved.data as Partial<DbSchema>)
@@ -174,7 +174,7 @@ export async function initData(): Promise<void> {
 
       // No single-document datastore found. Attempt to migrate from legacy per-collection storage
       // (collections named 'users', 'events', 'accessRequests', 'notifications', 'content').
-      const db = client.db(DB_NAME)
+      const db = client.db(dbName)
       const migrated: Partial<DbSchema> = {}
 
       try {
@@ -223,14 +223,14 @@ export async function initData(): Promise<void> {
         (migrated.content && migrated.content.length > 0)
       ) {
         data = normalizeDataShape(migrated as Partial<DbSchema>)
-        await collection.insertOne({ name: DOCUMENT_NAME, data })
+        await collection.insertOne({ name: legacyDocumentName, data })
         console.log('[DB] Migrated legacy collections into single-document datastore - users:', data.users.length)
         initComplete = true
         return
       }
 
       data = normalizeDataShape()
-      await collection.insertOne({ name: DOCUMENT_NAME, data })
+      await collection.insertOne({ name: legacyDocumentName, data })
       console.log('[DB] No existing document - inserted fresh empty datastore')
       initComplete = true
     } catch (err) {
@@ -252,7 +252,7 @@ export async function persistData(): Promise<void> {
 
 function getMessagesCollection() {
   if (!client || !isConnected) return null
-  return client.db(DB_NAME).collection(COLLECTION)
+  return client.db(dbName).collection(legacyCollection)
 }
 
 let mutationQueue: Promise<unknown> = Promise.resolve()
@@ -288,7 +288,7 @@ export async function atomicPushMessage(message: IMessage): Promise<void> {
   if (!collection) return
 
   await collection.updateOne(
-    { name: DOCUMENT_NAME },
+    { name: legacyDocumentName },
     { $push: { 'data.messages': message } } as never,
     { upsert: true }
   )
@@ -324,7 +324,7 @@ export async function atomicDeleteMessage(
   const collection = getMessagesCollection()
   if (!collection) return null
 
-  const saved = await collection.findOne({ name: DOCUMENT_NAME })
+  const saved = await collection.findOne({ name: legacyDocumentName })
   const savedMessages = normalizeDataShape(saved?.data as Partial<DbSchema> | undefined).messages
   const msg = savedMessages.find((message) => message.id === messageId)
   if (!msg || msg.deletedAt) return null
@@ -337,7 +337,7 @@ export async function atomicDeleteMessage(
 
   const now = new Date().toISOString()
   await collection.updateOne(
-    { name: DOCUMENT_NAME },
+    { name: legacyDocumentName },
     {
       $set: {
         'data.messages.$[elem].deletedAt': now,
@@ -390,7 +390,7 @@ export async function atomicMarkRead(messageIds: string[], userId: string): Prom
   const result = await collection.bulkWrite(
     validIds.map((messageId) => ({
       updateOne: {
-        filter: { name: DOCUMENT_NAME },
+        filter: { name: legacyDocumentName },
         update: {
           $addToSet: {
             'data.messages.$[elem].readBy': userId,
@@ -428,9 +428,9 @@ async function _doPersist(): Promise<void> {
     return
   }
 
-  const collection = client.db(DB_NAME).collection(COLLECTION)
+  const collection = client.db(dbName).collection(legacyCollection)
   const result = await collection.updateOne(
-    { name: DOCUMENT_NAME },
+    { name: legacyDocumentName },
     { $set: { data } },
     { upsert: true }
   )
@@ -454,8 +454,8 @@ export async function readData(): Promise<DbSchema> {
     return data
   }
 
-  const collection = client.db(DB_NAME).collection(COLLECTION)
-  const saved = await collection.findOne({ name: DOCUMENT_NAME })
+  const collection = client.db(dbName).collection(legacyCollection)
+  const saved = await collection.findOne({ name: legacyDocumentName })
   if (!saved) return data // fallback to in-memory if document missing
 
   data = normalizeDataShape(saved.data as Partial<DbSchema>)

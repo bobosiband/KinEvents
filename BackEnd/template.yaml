@@ -21,9 +21,6 @@ Parameters:
   JwtSecret:
     Type: String
     NoEcho: true
-  SendgridApiKey:
-    Type: String
-    NoEcho: true
   AppUrl:
     Type: String
     Default: https://kinevents.vercel.app
@@ -33,18 +30,6 @@ Parameters:
   MongoDbName:
     Type: String
     Default: kinevents
-  GmailUser:
-    Type: String
-    NoEcho: true
-    Default: ""
-  GmailAppPassword:
-    Type: String
-    NoEcho: true
-    Default: ""
-  ResendApiKey:
-    Type: String
-    NoEcho: true
-    Default: ""
   EmailFromName:
     Type: String
     Default: KinEvents
@@ -96,13 +81,9 @@ Resources:
         Variables:
           NODE_ENV: production
           JWT_SECRET: !Ref JwtSecret
-          SENDGRID_API_KEY: !Ref SendgridApiKey
           APP_URL: !Ref AppUrl
           MONGODB_URI: !Ref MongoDbUri
           MONGODB_DB_NAME: !Ref MongoDbName
-          GMAIL_USER: !Ref GmailUser
-          GMAIL_APP_PASSWORD: !Ref GmailAppPassword
-          RESEND_API_KEY: !Ref ResendApiKey
           EMAIL_FROM_NAME: !Ref EmailFromName
           EMAIL_SERVICE_URL: !Ref EmailServiceUrl
           EMAIL_SERVICE_API_KEY: !Ref EmailServiceApiKey
@@ -137,13 +118,9 @@ Resources:
         Variables:
           NODE_ENV: production
           JWT_SECRET: !Ref JwtSecret
-          SENDGRID_API_KEY: !Ref SendgridApiKey
           APP_URL: !Ref AppUrl
           MONGODB_URI: !Ref MongoDbUri
           MONGODB_DB_NAME: !Ref MongoDbName
-          GMAIL_USER: !Ref GmailUser
-          GMAIL_APP_PASSWORD: !Ref GmailAppPassword
-          RESEND_API_KEY: !Ref ResendApiKey
           EMAIL_FROM_NAME: !Ref EmailFromName
           EMAIL_SERVICE_URL: !Ref EmailServiceUrl
           EMAIL_SERVICE_API_KEY: !Ref EmailServiceApiKey

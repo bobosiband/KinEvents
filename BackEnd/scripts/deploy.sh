@@ -19,7 +19,7 @@ set -a
 source .env
 set +a
 
-REQUIRED=(JWT_SECRET MONGODB_URI)
+REQUIRED=(JWT_SECRET MONGODB_URI OWNER_EMAIL EMAIL_SERVICE_URL EMAIL_SERVICE_API_KEY)
 MISSING=()
 for v in "${REQUIRED[@]}"; do
   if [ -z "${!v:-}" ]; then
@@ -28,35 +28,16 @@ for v in "${REQUIRED[@]}"; do
 done
 if [ "${#MISSING[@]}" -gt 0 ]; then
   echo "ERROR: deploy aborted — missing required env vars: ${MISSING[*]}" >&2
+  echo "       OWNER_EMAIL, EMAIL_SERVICE_URL and EMAIL_SERVICE_API_KEY are mandatory now:" >&2
+  echo "         - OwnerPolicy.isOwner() silently returns false without OWNER_EMAIL" >&2
+  echo "         - all outbound email goes through the EmailService stack." >&2
   exit 1
 fi
 
-# All outbound email now flows through the standalone EmailService. Backend
-# cannot send via Nodemailer any more — every outbound send is a call to
-# EMAIL_SERVICE_URL authenticated with EMAIL_SERVICE_API_KEY. Deploy fails
-# loudly if either is missing in a non-interactive environment.
-EMAIL_SVC_MISSING=()
-for v in EMAIL_SERVICE_URL EMAIL_SERVICE_API_KEY; do
-  if [ -z "${!v:-}" ]; then
-    EMAIL_SVC_MISSING+=("$v")
-  fi
-done
-if [ "${#EMAIL_SVC_MISSING[@]}" -gt 0 ]; then
-  echo "WARNING: EmailService credentials missing: ${EMAIL_SVC_MISSING[*]}" >&2
-  echo "         Backend will deploy, but all outbound email will be skipped (logged) until these are set." >&2
-fi
-
 # Tolerate blanks for optional params — SAM treats empty string as valid.
-SENDGRID_API_KEY="${SENDGRID_API_KEY:-unused}"
 APP_URL="${APP_URL:-https://kinevents.vercel.app}"
 MONGODB_DB_NAME="${MONGODB_DB_NAME:-kinevents}"
-GMAIL_USER="${GMAIL_USER:-}"
-GMAIL_APP_PASSWORD="${GMAIL_APP_PASSWORD:-}"
-RESEND_API_KEY="${RESEND_API_KEY:-}"
 EMAIL_FROM_NAME="${EMAIL_FROM_NAME:-KinEvents}"
-EMAIL_SERVICE_URL="${EMAIL_SERVICE_URL:-}"
-EMAIL_SERVICE_API_KEY="${EMAIL_SERVICE_API_KEY:-}"
-OWNER_EMAIL="${OWNER_EMAIL:-}"
 FEATURE_USE_COLLECTIONS="${FEATURE_USE_COLLECTIONS:-false}"
 FEATURE_SHADOW_WRITES="${FEATURE_SHADOW_WRITES:-false}"
 FEATURE_ADMIN_PIN="${FEATURE_ADMIN_PIN:-false}"
@@ -89,17 +70,10 @@ sam deploy \
   --no-confirm-changeset \
   --parameter-overrides \
     "ParameterKey=JwtSecret,ParameterValue=placeholder-overridden-post-deploy" \
-    "ParameterKey=SendgridApiKey,ParameterValue=placeholder-overridden-post-deploy" \
     "ParameterKey=AppUrl,ParameterValue=$APP_URL" \
     "ParameterKey=MongoDbUri,ParameterValue=placeholder-overridden-post-deploy" \
     "ParameterKey=MongoDbName,ParameterValue=$MONGODB_DB_NAME" \
-    "ParameterKey=GmailUser,ParameterValue=$GMAIL_USER" \
-    "ParameterKey=GmailAppPassword,ParameterValue=placeholder-overridden-post-deploy" \
-    "ParameterKey=ResendApiKey,ParameterValue=placeholder-overridden-post-deploy" \
     "ParameterKey=EmailFromName,ParameterValue=$EMAIL_FROM_NAME" \
-    "ParameterKey=EmailServiceUrl,ParameterValue=$EMAIL_SERVICE_URL" \
-    "ParameterKey=EmailServiceApiKey,ParameterValue=placeholder-overridden-post-deploy" \
-    "ParameterKey=OwnerEmail,ParameterValue=$OWNER_EMAIL" \
     "ParameterKey=FeatureUseCollections,ParameterValue=$FEATURE_USE_COLLECTIONS" \
     "ParameterKey=FeatureShadowWrites,ParameterValue=$FEATURE_SHADOW_WRITES" \
     "ParameterKey=FeatureAdminPin,ParameterValue=$FEATURE_ADMIN_PIN" \
@@ -116,7 +90,7 @@ fi
 
 STACK_NAME="kinevents-backend"
 REGION="ap-southeast-2"
-ENV_BLOCK="Variables={NODE_ENV=production,JWT_SECRET=$JWT_SECRET,SENDGRID_API_KEY=$SENDGRID_API_KEY,APP_URL=$APP_URL,MONGODB_URI=$MONGODB_URI,MONGODB_DB_NAME=$MONGODB_DB_NAME,GMAIL_USER=$GMAIL_USER,GMAIL_APP_PASSWORD=$GMAIL_APP_PASSWORD,RESEND_API_KEY=$RESEND_API_KEY,EMAIL_FROM_NAME=$EMAIL_FROM_NAME,EMAIL_SERVICE_URL=$EMAIL_SERVICE_URL,EMAIL_SERVICE_API_KEY=$EMAIL_SERVICE_API_KEY,OWNER_EMAIL=$OWNER_EMAIL,FEATURE_USE_COLLECTIONS=$FEATURE_USE_COLLECTIONS,FEATURE_SHADOW_WRITES=$FEATURE_SHADOW_WRITES,FEATURE_ADMIN_PIN=$FEATURE_ADMIN_PIN,FEATURE_CALENDAR_SYNC=$FEATURE_CALENDAR_SYNC,FEATURE_EVENT_COMMENTS=$FEATURE_EVENT_COMMENTS,FEATURE_WISHES_WALL=$FEATURE_WISHES_WALL,FEATURE_SHARED_LISTS=$FEATURE_SHARED_LISTS,FEATURE_PAYMENTS_LEDGER=$FEATURE_PAYMENTS_LEDGER}"
+ENV_BLOCK="Variables={NODE_ENV=production,JWT_SECRET=$JWT_SECRET,APP_URL=$APP_URL,MONGODB_URI=$MONGODB_URI,MONGODB_DB_NAME=$MONGODB_DB_NAME,EMAIL_FROM_NAME=$EMAIL_FROM_NAME,EMAIL_SERVICE_URL=$EMAIL_SERVICE_URL,EMAIL_SERVICE_API_KEY=$EMAIL_SERVICE_API_KEY,OWNER_EMAIL=$OWNER_EMAIL,FEATURE_USE_COLLECTIONS=$FEATURE_USE_COLLECTIONS,FEATURE_SHADOW_WRITES=$FEATURE_SHADOW_WRITES,FEATURE_ADMIN_PIN=$FEATURE_ADMIN_PIN,FEATURE_CALENDAR_SYNC=$FEATURE_CALENDAR_SYNC,FEATURE_EVENT_COMMENTS=$FEATURE_EVENT_COMMENTS,FEATURE_WISHES_WALL=$FEATURE_WISHES_WALL,FEATURE_SHARED_LISTS=$FEATURE_SHARED_LISTS,FEATURE_PAYMENTS_LEDGER=$FEATURE_PAYMENTS_LEDGER}"
 
 for LOGICAL_ID in KinEventsFunction ScheduledJobRunnerFunction; do
   echo ">>> Overwriting env on $LOGICAL_ID"
