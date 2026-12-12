@@ -140,13 +140,21 @@ async function main(): Promise<void> {
       if (mode === 'resync') {
         let upserted = 0
         for (const row of sourceRows) {
-          if (!row?.id) continue
+          const key = row?.id ?? (row as { key?: string } | undefined)?.key
+          if (!key) continue
           const now = new Date().toISOString()
+          const rowCreatedAt = (row as { createdAt?: string }).createdAt ?? now
+          const { createdAt: _ignored, ...rowWithoutCreatedAt } = row as Record<string, unknown>
+          void _ignored
           await targetDb.collection(plan.name).updateOne(
-            { id: row.id },
+            { $or: [{ id: key }, { key }] },
             {
-              $set: { ...row, updatedAt: (row as { updatedAt?: string }).updatedAt ?? now },
-              $setOnInsert: { createdAt: (row as { createdAt?: string }).createdAt ?? now },
+              $set: {
+                ...rowWithoutCreatedAt,
+                id: key,
+                updatedAt: (row as { updatedAt?: string }).updatedAt ?? now,
+              },
+              $setOnInsert: { createdAt: rowCreatedAt },
             },
             { upsert: true },
           )
