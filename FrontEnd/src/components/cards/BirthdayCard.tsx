@@ -2,26 +2,18 @@ import { BellRing, Calendar, Cake, PartyPopper, Sparkles } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/Button'
 import type { BirthdayPreview } from '@/features/birthdays/api/birthdays.api'
+import { daysUntilSydney } from '@/utils/familyClock'
 
-const DAY_IN_MS = 86_400_000
-
-// Return a Date at UTC midnight for the given Date.
-function startOfDayUTC(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
-}
-
-// Parse an ISO yyyy-mm-dd string as a UTC date. The backend guarantees
-// that `birthdayThisYear` already represents the next upcoming occurrence,
-// so no year rollover logic is needed here.
+// Parse an ISO yyyy-mm-dd string as a UTC date for display formatting only.
+// Day-count comparisons go through familyClock (Australia/Sydney) so the
+// "Today" badge flips at Sydney midnight, not UTC midnight.
 function getUpcomingDate(value: string): Date {
   const [year, month, day] = value.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day))
 }
 
 function getDaysUntilBirthday(birthdayThisYear: string): number {
-  const today = startOfDayUTC(new Date())
-  const birthday = getUpcomingDate(birthdayThisYear)
-  return Math.ceil((birthday.getTime() - today.getTime()) / DAY_IN_MS)
+  return daysUntilSydney(birthdayThisYear)
 }
 
 // Compute the age the person will turn on the provided `birthdayThisYear`.

@@ -80,17 +80,17 @@ describe('Bugfix regressions', () => {
   })
 
   test('BUG-06: birthday reminders daysUntil calculation is stable across time components', async () => {
-    // ensure no crash and that reminders run deterministically
+    // ensure no crash and that reminders run deterministically for two instants
+    // on the same Sydney day — this is the invariant after moving to FamilyClock.
     const b = { id: 'bb', email: 'bb@b.com', name: 'BB', birthday: '2000-01-01', accessStatus: 'approved', notificationPrefs: { level: 'all', channels: ['email'] } } as any
     getData().users.push(b)
 
-    // call with two dates that differ in time components but same day
-    const d1 = new Date(Date.UTC(2023, 0, 1, 0, 0, 0))
-    const d2 = new Date(Date.UTC(2023, 0, 1, 23, 59, 59))
+    // Both UTC instants fall on 2026-01-01 in Sydney (00:00 Sydney == 13:00 UTC Dec 31).
+    const d1 = new Date(Date.UTC(2025, 11, 31, 13, 0, 0))
+    const d2 = new Date(Date.UTC(2026, 0, 1, 10, 59, 0))
 
     await birthdayService.generateBirthdayReminders(7, d1)
     const logs1 = getData().notifications.slice()
-    // reset
     getData().notifications = []
     await birthdayService.generateBirthdayReminders(7, d2)
     const logs2 = getData().notifications.slice()

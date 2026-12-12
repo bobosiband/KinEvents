@@ -18,7 +18,7 @@ export class IcsBuilder {
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       `X-WR-CALNAME:KinEvents — ${this.escape(user.name)}`,
-      'X-WR-TIMEZONE:UTC',
+      'X-WR-TIMEZONE:Australia/Sydney',
     ]
 
     if (user.birthday) {
