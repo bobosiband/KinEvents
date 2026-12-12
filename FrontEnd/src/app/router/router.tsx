@@ -11,6 +11,8 @@ import { Landing } from '@/pages/public/Landing'
 import { Login } from '@/pages/public/Login'
 import { RequestAccess } from '@/pages/public/RequestAccess'
 import { PendingApproval } from '@/pages/public/PendingApproval'
+import { PinChallenge } from '@/pages/auth/PinChallenge'
+import { PinSettings } from '@/pages/account/PinSettings'
 
 import { Home } from '@/pages/user/Home'
 import { Events } from '@/pages/user/Events'
@@ -40,6 +42,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Landing /> },
       { path: '/login', element: <Login /> },
+      { path: '/pin-challenge', element: <PinChallenge /> },
       { path: '/request-access', element: <RequestAccess /> },
       { path: '/pending-approval', element: <PendingApproval /> },
     ],
@@ -61,6 +64,7 @@ export const router = createBrowserRouter([
           { path: '/messages', element: <Messages /> },
           { path: '/notifications', element: <Notifications /> },
           { path: '/profile', element: <Profile /> },
+          { path: '/account/pin', element: <PinSettings /> },
           { path: '/users', element: <Navigate to="/family" replace /> },
           { path: '*', element: <Navigate to="/home" replace /> },
         ],

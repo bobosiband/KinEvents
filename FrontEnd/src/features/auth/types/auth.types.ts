@@ -34,8 +34,10 @@ export interface LoginPayload {
 }
 
 export interface LoginResponse {
-  user: User
-  token: string
+  user?: User
+  token?: string
+  pinRequired?: boolean
+  challengeToken?: string
 }
 
 export interface RequestAccessPayload {
