@@ -7,6 +7,7 @@ import type { IUser } from '../interfaces/user.interface'
 import { notificationService } from './notification.service'
 import { eventService } from './event.service'
 import type { INotification } from '../interfaces/notification.interface'
+import { FamilyClock, familyClock } from '../utils/FamilyClock'
 
 export interface BirthdayPreview {
   user: IUser
@@ -16,10 +17,6 @@ export interface BirthdayPreview {
 export interface BirthdayGenerationResult {
   events: IEvent[]
   skipped: number
-}
-
-function toUtcMidnight(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
 }
 
 function extractMonthDay(birthday: string): { month: string; day: string } | null {
@@ -36,39 +33,23 @@ function extractMonthDay(birthday: string): { month: string; day: string } | nul
 }
 
 export class BirthdayService {
-  async getUpcomingBirthdays(referenceDate = new Date(), limit = 10): Promise<BirthdayPreview[]> {
-    const db = await readData()
-    const currentYear = referenceDate.getUTCFullYear()
+  public constructor(private readonly clock: FamilyClock = familyClock) {}
 
-    // Build birthday dates in UTC and ensure returned `birthdayThisYear` is
-    // always the next upcoming occurrence (this year or next year).
+  async getUpcomingBirthdays(referenceDate: Date = this.clock.now(), limit = 10): Promise<BirthdayPreview[]> {
+    const db = await readData()
+    const todayIso = this.clock.toIsoDate(referenceDate)
+    const currentYear = Number(todayIso.slice(0, 4))
+
     return db.users
       .filter((user) => Boolean(user.birthday))
       .map((user) => {
         const parts = extractMonthDay(user.birthday ?? '')
         if (!parts) return null
 
-        const month = parseInt(parts.month, 10)
-        const day = parseInt(parts.day, 10)
-
-        // Build the birthday date in UTC for this year
-        let birthdayDate = new Date(Date.UTC(currentYear, month - 1, day))
-
-        // Build today at UTC midnight for a clean date-only comparison
-        const todayUTC = new Date(
-          Date.UTC(
-            referenceDate.getUTCFullYear(),
-            referenceDate.getUTCMonth(),
-            referenceDate.getUTCDate()
-          )
-        )
-
-        // If this year's birthday has already passed, advance to next year
-        if (birthdayDate < todayUTC) {
-          birthdayDate = new Date(Date.UTC(currentYear + 1, month - 1, day))
+        let birthdayThisYear = `${currentYear}-${parts.month}-${parts.day}`
+        if (birthdayThisYear < todayIso) {
+          birthdayThisYear = `${currentYear + 1}-${parts.month}-${parts.day}`
         }
-
-        const birthdayThisYear = birthdayDate.toISOString().split('T')[0]
         return { user, birthdayThisYear }
       })
       .filter((item): item is BirthdayPreview => item !== null)
@@ -82,30 +63,29 @@ export class BirthdayService {
    * the next `withinDays` from `referenceDate`, and spans the year boundary so
    * a run on Dec 20 will catch a Jan 2 birthday.
    */
-  async generateUpcomingBirthdayEvents(withinDays: number = 30, referenceDate: Date = new Date()): Promise<BirthdayGenerationResult> {
-    const thisYear = await this.generateBirthdayEvents(referenceDate.getFullYear(), referenceDate, withinDays)
-    const horizonMs = withinDays * 24 * 60 * 60 * 1000
-    const horizonEnd = new Date(referenceDate.getTime() + horizonMs)
-    if (horizonEnd.getFullYear() === referenceDate.getFullYear()) {
+  async generateUpcomingBirthdayEvents(withinDays: number = 30, referenceDate: Date = this.clock.now()): Promise<BirthdayGenerationResult> {
+    const todayIso = this.clock.toIsoDate(referenceDate)
+    const currentYear = Number(todayIso.slice(0, 4))
+    const thisYear = await this.generateBirthdayEvents(currentYear, referenceDate, withinDays)
+    const horizonDate = new Date(new Date(`${todayIso}T00:00:00Z`).getTime() + withinDays * 24 * 60 * 60 * 1000)
+    const horizonYear = Number(this.clock.toIsoDate(horizonDate).slice(0, 4))
+    if (horizonYear === currentYear) {
       return thisYear
     }
-    const nextYear = await this.generateBirthdayEvents(horizonEnd.getFullYear(), referenceDate, withinDays)
+    const nextYear = await this.generateBirthdayEvents(horizonYear, referenceDate, withinDays)
     return {
       events: [...thisYear.events, ...nextYear.events],
       skipped: thisYear.skipped + nextYear.skipped,
     }
   }
 
-  async generateBirthdayEvents(year = new Date().getFullYear(), referenceDate = new Date(), withinDays?: number): Promise<BirthdayGenerationResult> {
+  async generateBirthdayEvents(year?: number, referenceDate: Date = this.clock.now(), withinDays?: number): Promise<BirthdayGenerationResult> {
     const db = await readData()
-    const now = new Date().toISOString()
+    const todayIso = this.clock.toIsoDate(referenceDate)
+    const resolvedYear = year ?? Number(todayIso.slice(0, 4))
+    const targetYear = String(resolvedYear)
     const created: IEvent[] = []
     let skipped = 0
-    const targetYear = String(year)
-    const todayUTC = toUtcMidnight(referenceDate)
-    const horizonUTC = withinDays !== undefined
-      ? new Date(todayUTC.getTime() + withinDays * 24 * 60 * 60 * 1000)
-      : null
 
     for (const user of db.users) {
       if (!user.birthday) continue
@@ -113,19 +93,19 @@ export class BirthdayService {
       if (!parts) continue
 
       const title = `${user.name}'s Birthday`
-      const eventDate = new Date(Date.UTC(year, Number(parts.month) - 1, Number(parts.day)))
+      const eventIso = `${targetYear}-${parts.month}-${parts.day}`
 
-      if (eventDate < todayUTC) {
+      if (eventIso < todayIso) {
         skipped += 1
         continue
       }
 
-      // When called from the daily schedule we only create events within the
-      // next N days — the manual admin button omits this and creates
-      // everything to year-end.
-      if (horizonUTC && eventDate > horizonUTC) {
-        skipped += 1
-        continue
+      if (withinDays !== undefined) {
+        const daysOut = this.clock.daysUntil(eventIso, referenceDate)
+        if (daysOut > withinDays) {
+          skipped += 1
+          continue
+        }
       }
 
       const duplicateExists = db.events.some(
@@ -137,11 +117,10 @@ export class BirthdayService {
         continue
       }
 
-      // Create via EventService so we can opt into silent mode (no family-wide emails/notifications)
       const createdEvent = await eventService.createEvent({
         title,
         description: `Birthday celebration for ${user.name}`,
-        date: `${targetYear}-${parts.month}-${parts.day}`,
+        date: eventIso,
         type: EVENT_TYPES.BIRTHDAY,
         createdBy: user.id,
         silent: true,
@@ -156,19 +135,12 @@ export class BirthdayService {
     return { events: created, skipped }
   }
 
-  async generateBirthdayReminders(daysAhead: number = 7, referenceDate = new Date()): Promise<INotification[]> {
+  async generateBirthdayReminders(daysAhead: number = 7, referenceDate: Date = this.clock.now()): Promise<INotification[]> {
     const db = await readData()
     const created: INotification[] = []
-    const currentYear = referenceDate.getUTCFullYear()
+    const todayIso = this.clock.toIsoDate(referenceDate)
+    const currentYear = Number(todayIso.slice(0, 4))
 
-    // Normalise reference date to UTC midnight so time-of-day doesn't affect daysUntil
-    const todayUTC = new Date(Date.UTC(
-      referenceDate.getUTCFullYear(),
-      referenceDate.getUTCMonth(),
-      referenceDate.getUTCDate(),
-    ))
-
-    // Get all users with birthdays
     const usersWithBirthdays = db.users.filter((user) => Boolean(user.birthday))
     const allUsers = db.users
 
@@ -177,14 +149,11 @@ export class BirthdayService {
       if (!parts) continue
 
       const birthdayThisYear = `${currentYear}-${parts.month}-${parts.day}`
-      const birthdayDate = new Date(`${birthdayThisYear}T00:00:00Z`)
-      const daysUntilBirthday = Math.floor((birthdayDate.getTime() - todayUTC.getTime()) / (1000 * 60 * 60 * 24))
+      const daysUntilBirthday = this.clock.daysUntil(birthdayThisYear, referenceDate)
 
-      // Check if birthday falls within the next daysAhead days (inclusive of today)
       if (daysUntilBirthday >= 0 && daysUntilBirthday <= daysAhead) {
         try {
           if (daysUntilBirthday === 0) {
-            // Birthday today - send to the birthday user
             const notification = await notificationService.createNotification({
               type: 'birthday_today',
               recipientId: user.id,
@@ -196,7 +165,6 @@ export class BirthdayService {
             })
             created.push(notification)
           } else {
-            // Birthday reminder - send to all other approved users
             const otherApprovedUsers = allUsers.filter(
               (u) => u.id !== user.id && u.accessStatus === 'approved'
             )
@@ -217,7 +185,6 @@ export class BirthdayService {
           }
         } catch (error) {
           console.error('[BirthdayService] Notification dispatch failed:', error)
-          // Don't throw - notification failures don't affect the primary operation
         }
       }
     }
