@@ -23,6 +23,7 @@ export type AuthAuditAction =
   | 'login.success'
   | 'login.failure'
   | 'login.blocked'
+  | 'login.pin.challenge'
   | 'request_access.success'
   | 'request_access.blocked'
 
