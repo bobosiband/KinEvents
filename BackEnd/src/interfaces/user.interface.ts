@@ -36,6 +36,11 @@ export interface IUser {
    * users/tokens, which are treated as version 0.
    */
   tokenVersion?: number
+  // Admin/manager PIN fields. Members never have these set.
+  pinHash?: string | null
+  failedPinAttempts?: number
+  firstFailedPinAttemptAt?: string | null
+  lockedUntil?: string | null
   createdAt: string
   updatedAt: string
 }

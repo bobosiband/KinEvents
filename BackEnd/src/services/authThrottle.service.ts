@@ -71,6 +71,7 @@ const AUTH_AUDIT_ACTIONS: ReadonlySet<AuthAuditAction> = new Set<AuthAuditAction
   'login.success',
   'login.failure',
   'login.blocked',
+  'login.pin.challenge',
   'request_access.success',
   'request_access.blocked',
 ])

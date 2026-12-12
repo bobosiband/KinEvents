@@ -3,6 +3,9 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 
 import { readData } from '../../src/config/db'
 import { authService } from '../../src/services/auth.service'
+import { featureFlags } from '../../src/config/FeatureFlags'
+import { pinChallengeTokenService } from '../../src/auth/PinChallengeTokenService'
+import { deviceTrustService } from '../../src/auth/DeviceTrustService'
 import { getClientIp, isRateLimited, maskEmail, recordAuthAttempt } from '../../src/services/authThrottle.service'
 
 const loginSchema = z.object({
@@ -78,6 +81,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const user = (await authService.getApprovedUser(inputEmail)) ?? existingUser
 
     console.log(`[LOGIN] User found: ${user.id}`)
+
+    const needsPinChallenge =
+      featureFlags.adminPin
+      && (user.role === 'admin' || user.role === 'manager')
+      && Boolean(user.pinHash)
+
+    if (needsPinChallenge) {
+      const rawFingerprint = typeof req.body === 'object' && req.body !== null
+        ? ((req.body as { deviceFingerprint?: string }).deviceFingerprint ?? '')
+        : ''
+      const trusted = rawFingerprint ? deviceTrustService.find(user.id, rawFingerprint) : null
+      if (!trusted) {
+        const challengeToken = pinChallengeTokenService.issue(user.id)
+        await recordAuthAttempt({ action: 'login.pin.challenge', actorId: user.id, email: inputEmail, ip })
+        res.status(200).json({
+          success: true,
+          data: { pinRequired: true, challengeToken },
+          message: 'PIN required',
+        })
+        return
+      }
+    }
 
     console.log(`[LOGIN] User approved. Generating JWT token for ${user.id}`)
 
