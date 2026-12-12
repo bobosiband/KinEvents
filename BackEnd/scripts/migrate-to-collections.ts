@@ -1,5 +1,8 @@
 /* eslint-disable no-console */
 import { MongoClient } from 'mongodb'
+import { execFileSync, spawnSync } from 'child_process'
+import { existsSync, mkdirSync, statSync } from 'fs'
+import { join } from 'path'
 
 /**
  * One-shot migration: copies every sub-array from the legacy
@@ -10,8 +13,13 @@ import { MongoClient } from 'mongodb'
  *   ts-node scripts/migrate-to-collections.ts --dry-run
  *   ts-node scripts/migrate-to-collections.ts --resync
  *   ts-node scripts/migrate-to-collections.ts --verify
+ *   ts-node scripts/migrate-to-collections.ts --skip-backup   # danger: only for CI
  *
  * All modes are idempotent: --resync upserts by id, --verify only reads.
+ * `--dry-run` and `--resync` take a mongodump first (and upload it to S3
+ * if KINEVENTS_BACKUP_BUCKET is set) — the script aborts if the dump or
+ * the upload fails. Pass `--skip-backup` only when running against a
+ * disposable test cluster; it is NOT safe in production.
  */
 
 interface CollectionPlan {
@@ -22,6 +30,7 @@ interface CollectionPlan {
 const COLLECTIONS: readonly CollectionPlan[] = [
   { name: 'users', sourceField: 'users' },
   { name: 'events', sourceField: 'events' },
+  { name: 'rsvps', sourceField: 'rsvps' },
   { name: 'accessRequests', sourceField: 'accessRequests' },
   { name: 'accessRequestHistory', sourceField: 'accessRequestHistory' },
   { name: 'notifications', sourceField: 'notifications' },
@@ -29,6 +38,7 @@ const COLLECTIONS: readonly CollectionPlan[] = [
   { name: 'giftPools', sourceField: 'giftPools' },
   { name: 'giftContributions', sourceField: 'giftContributions' },
   { name: 'auditLogs', sourceField: 'auditLogs' },
+  { name: 'authAttempts', sourceField: 'authAttempts' },
   { name: 'content', sourceField: 'content' },
 ]
 
@@ -42,12 +52,68 @@ function readMode(): Mode {
   throw new Error('Pass one of: --dry-run, --resync, --verify')
 }
 
+function hasFlag(flag: string): boolean {
+  return process.argv.slice(2).includes(flag)
+}
+
+/**
+ * Takes a `mongodump` of the legacy database and (when configured) uploads
+ * the archive to S3. Aborts if either step fails — the hard rule from the
+ * owner is "before any data change, take a mongodump and keep it, both
+ * locally and in S3." --verify is read-only so a missing backup there is
+ * tolerated; --dry-run and --resync insist on one.
+ */
+function takeBackupOrAbort(mongoUri: string, dbName: string): string | null {
+  const backupsDir = join(process.cwd(), 'backups')
+  mkdirSync(backupsDir, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
+  const archive = join(backupsDir, `pre-cutover-${stamp}.gz`)
+
+  const which = spawnSync('bash', ['-lc', 'command -v mongodump'])
+  if (which.status !== 0) {
+    throw new Error(
+      `[BACKUP] mongodump not found on PATH. Install the MongoDB Database Tools and retry, or re-run with --skip-backup (not allowed in production).`,
+    )
+  }
+
+  try {
+    execFileSync('mongodump', [`--uri=${mongoUri}`, `--db=${dbName}`, `--archive=${archive}`, '--gzip'], {
+      stdio: 'inherit',
+    })
+  } catch (err) {
+    throw new Error(`[BACKUP] mongodump failed: ${String(err)}`)
+  }
+
+  if (!existsSync(archive) || statSync(archive).size === 0) {
+    throw new Error(`[BACKUP] archive missing or zero-byte at ${archive}`)
+  }
+  console.log(`[BACKUP] local dump ok: ${archive}`)
+
+  const bucket = process.env.KINEVENTS_BACKUP_BUCKET?.trim()
+  if (bucket) {
+    try {
+      execFileSync('aws', ['s3', 'cp', archive, `s3://${bucket}/db/`], { stdio: 'inherit' })
+      console.log(`[BACKUP] uploaded to s3://${bucket}/db/`)
+    } catch (err) {
+      throw new Error(`[BACKUP] s3 upload failed: ${String(err)}`)
+    }
+  } else {
+    console.warn('[BACKUP] KINEVENTS_BACKUP_BUCKET not set — keeping the dump local only.')
+  }
+
+  return archive
+}
+
 async function main(): Promise<void> {
   const uri = process.env.MONGODB_URI?.trim()
   if (!uri) throw new Error('MONGODB_URI not set')
   const sourceDbName = (process.env.MONGODB_DB_NAME ?? 'kinevents').trim()
   const targetDbName = `${sourceDbName}_v2`
   const mode = readMode()
+
+  if ((mode === 'dry-run' || mode === 'resync') && !hasFlag('--skip-backup')) {
+    takeBackupOrAbort(uri, sourceDbName)
+  }
 
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 })
   await client.connect()
