@@ -303,11 +303,17 @@ class EmailDispatcherService {
   }
 
   /**
-   * Sends birthday today greeting email.
+   * Sends the "today is X's birthday — reach out" alert to someone OTHER
+   * than the birthday person. Nobody gets an email about their own birthday
+   * through this path — see onBirthdayWish for the celebrant's own message.
    */
-  async onBirthdayToday(user: IUser): Promise<void> {
-    if (!this.shouldSendEmail(user, 'all')) {
-      console.log(`[EMAIL] Skipping birthday-today email for ${user.id} - user preferences`)
+  async onBirthdayToday(birthdayUser: IUser, notifyUser: IUser): Promise<void> {
+    if (birthdayUser.id === notifyUser.id) {
+      console.log(`[EMAIL] Suppressing self-notify birthday-today for ${notifyUser.id}`)
+      return
+    }
+    if (!this.shouldSendEmail(notifyUser, 'all')) {
+      console.log(`[EMAIL] Skipping birthday-today email for ${notifyUser.id} - user preferences`)
       return
     }
 
@@ -315,16 +321,37 @@ class EmailDispatcherService {
       await emailService.sendTemplate(
         'birthday-today',
         {
-          recipientName: user.name,
-          // EmailService requires birthdayName — send the celebrant's own name
-          // since the message is "today is <birthdayName>'s birthday".
-          birthdayName: user.name,
+          recipientName: notifyUser.name,
+          birthdayName: birthdayUser.name,
         },
-        { name: user.name, email: user.email },
-        user.id
+        { name: notifyUser.name, email: notifyUser.email },
+        notifyUser.id
       )
     } catch (error) {
-      console.error(`[EMAIL] onBirthdayToday failed for ${user.id}:`, error)
+      console.error(`[EMAIL] onBirthdayToday failed for ${notifyUser.id}:`, error)
+    }
+  }
+
+  /**
+   * Sends the happy-birthday wish directly to the birthday person. This is
+   * the one and only email a user receives about their OWN birthday.
+   */
+  async onBirthdayWish(user: IUser): Promise<void> {
+    if (!this.shouldSendEmail(user, 'all')) {
+      console.log(`[EMAIL] Skipping birthday-wish email for ${user.id} - user preferences`)
+      return
+    }
+    try {
+      await emailService.sendTemplate(
+        'birthday-wish',
+        {
+          recipientName: user.name,
+        },
+        { name: user.name, email: user.email },
+        user.id,
+      )
+    } catch (error) {
+      console.error(`[EMAIL] onBirthdayWish failed for ${user.id}:`, error)
     }
   }
 

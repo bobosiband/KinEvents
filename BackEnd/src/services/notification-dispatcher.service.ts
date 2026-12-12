@@ -81,6 +81,8 @@ function buildEmailContextFor(
       return { ...base, birthdayName, daysUntil }
     case 'birthday_today':
       return { ...base, birthdayName: birthdayName || recipient.name }
+    case 'birthday_wish':
+      return { ...base }
     case 'access_approved':
       return { ...base, loginUrl: `${env.APP_URL.replace(/\/$/, '')}/login` }
     case 'access_rejected':
@@ -172,11 +174,15 @@ export class NotificationDispatcherService {
     await emailDispatcher.onRsvpConfirmed(event, user, status)
   }
 
-  async onBirthdayToday(user: IUser): Promise<void> {
+  async onBirthdayToday(birthdayUser: IUser, notifyUser: IUser): Promise<void> {
     await Promise.all([
-      emailDispatcher.onBirthdayToday(user),
-      whatsappDispatcher.onBirthdayToday(user),
+      emailDispatcher.onBirthdayToday(birthdayUser, notifyUser),
+      whatsappDispatcher.onBirthdayToday(birthdayUser),
     ])
+  }
+
+  async onBirthdayWish(user: IUser): Promise<void> {
+    await emailDispatcher.onBirthdayWish(user)
   }
 
   async onBirthdayReminder(birthdayUser: IUser, notifyUser: IUser, daysUntil: number): Promise<void> {
@@ -215,6 +221,8 @@ export class NotificationDispatcherService {
         return 'birthday-reminder'
       case 'birthday_today':
         return 'birthday-today'
+      case 'birthday_wish':
+        return 'birthday-wish'
       case 'access_approved':
         return 'access-approved'
       case 'access_rejected':

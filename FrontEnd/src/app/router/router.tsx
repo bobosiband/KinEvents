@@ -29,6 +29,7 @@ import { AccessRequests } from '@/pages/admin/AccessRequests'
 import { Settings } from '@/pages/admin/Settings'
 import { FeatureFlags } from '@/pages/admin/FeatureFlags'
 import { PendingContributions } from '@/pages/admin/PendingContributions'
+import { EmailsToday } from '@/admin/pages/EmailsToday/EmailsToday'
 
 import { RouteError } from '@/components/feedback/RouteError'
 
@@ -81,6 +82,7 @@ export const router = createBrowserRouter([
           { path: '/admin/access-requests', element: <AccessRequests /> },
           { path: '/admin/settings', element: <Settings /> },
           { path: '/admin/feature-flags', element: <FeatureFlags /> },
+          { path: '/admin/emails-today', element: <EmailsToday /> },
         ],
       },
     ],

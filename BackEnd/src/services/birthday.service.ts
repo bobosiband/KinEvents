@@ -153,32 +153,41 @@ export class BirthdayService {
 
       if (daysUntilBirthday >= 0 && daysUntilBirthday <= daysAhead) {
         try {
-          if (daysUntilBirthday === 0) {
-            const notification = await notificationService.createNotification({
-              type: 'birthday_today',
-              recipientId: user.id,
-              payload: {
-                name: user.name,
-                birthdayDate: birthdayThisYear,
-                daysUntil: String(daysUntilBirthday),
-              },
-            })
-            created.push(notification)
-          } else {
-            const otherApprovedUsers = allUsers.filter(
-              (u) => u.id !== user.id && u.accessStatus === 'approved'
-            )
-            const recipients = otherApprovedUsers.length > 0 ? otherApprovedUsers : [user]
+          const otherApprovedUsers = allUsers.filter(
+            (u) => u.id !== user.id && u.accessStatus === 'approved'
+          )
+          const sharedPayload = {
+            name: user.name,
+            birthdayDate: birthdayThisYear,
+            daysUntil: String(daysUntilBirthday),
+          }
 
+          if (daysUntilBirthday === 0) {
+            // The celebrant gets a direct wish; everyone else gets the "today
+            // is X's birthday" alert so they can reach out.
+            if (user.accessStatus === 'approved') {
+              const wish = await notificationService.createNotification({
+                type: 'birthday_wish',
+                recipientId: user.id,
+                payload: sharedPayload,
+              })
+              created.push(wish)
+            }
+            for (const notifyUser of otherApprovedUsers) {
+              const alert = await notificationService.createNotification({
+                type: 'birthday_today',
+                recipientId: notifyUser.id,
+                payload: sharedPayload,
+              })
+              created.push(alert)
+            }
+          } else {
+            const recipients = otherApprovedUsers.length > 0 ? otherApprovedUsers : [user]
             for (const notifyUser of recipients) {
               const notification = await notificationService.createNotification({
                 type: 'birthday_reminder',
                 recipientId: notifyUser.id,
-                payload: {
-                  name: user.name,
-                  birthdayDate: birthdayThisYear,
-                  daysUntil: String(daysUntilBirthday),
-                },
+                payload: sharedPayload,
               })
               created.push(notification)
             }

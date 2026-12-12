@@ -134,14 +134,32 @@ describe('EmailDispatcherService', () => {
   })
 
   describe('onBirthdayToday', () => {
-    it('should send birthday greeting', async () => {
-      await emailDispatcher.onBirthdayToday(mockUser)
+    it('should send birthday alert to someone other than the celebrant', async () => {
+      const notify = { ...mockUser, id: 'other-id', name: 'Other', email: 'other@example.com' }
+      await emailDispatcher.onBirthdayToday(mockUser, notify)
 
       expect(emailService.sendTemplate).toHaveBeenCalledWith(
         'birthday-today',
+        expect.objectContaining({ recipientName: notify.name, birthdayName: mockUser.name }),
+        expect.any(Object),
+        notify.id
+      )
+    })
+
+    it('does not notify the celebrant about their own birthday', async () => {
+      await emailDispatcher.onBirthdayToday(mockUser, mockUser)
+      expect(emailService.sendTemplate).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('onBirthdayWish', () => {
+    it('sends the wish directly to the celebrant', async () => {
+      await emailDispatcher.onBirthdayWish(mockUser)
+      expect(emailService.sendTemplate).toHaveBeenCalledWith(
+        'birthday-wish',
         expect.objectContaining({ recipientName: mockUser.name }),
         expect.any(Object),
-        mockUser.id
+        mockUser.id,
       )
     })
   })

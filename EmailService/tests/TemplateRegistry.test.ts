@@ -14,8 +14,17 @@ describe('TemplateRegistry', () => {
     expect(names).toContain('event-reminder')
     expect(names).toContain('birthday-today')
     expect(names).toContain('birthday-reminder')
+    expect(names).toContain('birthday-wish')
     expect(names).toContain('login-pin')
     expect(names).toContain('new-device-alert')
+  })
+
+  it('renders birthday-wish with just the recipient name', () => {
+    const rendered = registry.get('birthday-wish').render({ recipientName: 'Mom' })
+    expect(rendered.subject).toMatch(/happy birthday/i)
+    expect(rendered.subject).toContain('Mom')
+    expect(rendered.html).toContain('Mom')
+    expect(rendered.text).toContain('Mom')
   })
 
   it('throws NotFoundError for an unknown template', () => {
