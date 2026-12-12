@@ -72,7 +72,7 @@ export function RequestAccess() {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full pl-11 pr-4 py-3 min-h-11 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="John Smith"
                   required
                 />
@@ -87,7 +87,7 @@ export function RequestAccess() {
                   type="text"
                   value={relationship}
                   onChange={(e) => setRelationship(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full pl-11 pr-4 py-3 min-h-11 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="e.g., Cousin, Uncle, Friend of the family"
                 />
               </div>
@@ -101,7 +101,7 @@ export function RequestAccess() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full pl-11 pr-4 py-3 min-h-11 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="your@email.com"
                   required
                 />
@@ -127,7 +127,7 @@ export function RequestAccess() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               disabled={mutation.isPending}
-              className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:shadow-xl transition-shadow flex items-center justify-center gap-2 disabled:opacity-60"
+              className="w-full py-3 min-h-11 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:shadow-xl transition-shadow flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <Send className="w-5 h-5" />
               {mutation.isPending ? 'Submitting...' : 'Submit Request'}
@@ -137,7 +137,7 @@ export function RequestAccess() {
           <div className="mt-6 text-center">
             <button
               onClick={() => navigate('/')}
-              className="text-sm text-muted-foreground hover:text-foreground"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground"
             >
               ← Back to home
             </button>

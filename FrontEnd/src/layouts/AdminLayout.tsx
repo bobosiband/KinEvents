@@ -46,7 +46,7 @@ export function AdminLayout() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden w-9 h-9 flex items-center justify-center rounded-xl hover:bg-muted"
+              className="lg:hidden w-11 h-11 flex items-center justify-center rounded-xl hover:bg-muted"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
@@ -66,10 +66,17 @@ export function AdminLayout() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Link to="/home" className="text-xs text-muted-foreground hover:text-foreground px-3 py-1.5 rounded-lg hover:bg-muted transition-colors">
+            <Link
+              to="/home"
+              className="text-xs text-muted-foreground hover:text-foreground px-3 min-h-11 inline-flex items-center rounded-lg hover:bg-muted transition-colors"
+            >
               ← User view
             </Link>
-            <Link to="/profile">
+            <Link
+              to="/profile"
+              className="w-11 h-11 inline-flex items-center justify-center rounded-xl hover:bg-muted"
+              aria-label="Profile"
+            >
               <Avatar name={user?.name} size="sm" />
             </Link>
           </div>
