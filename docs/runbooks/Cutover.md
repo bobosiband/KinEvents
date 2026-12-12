@@ -4,27 +4,19 @@
 reversible by one line: set `FEATURE_USE_COLLECTIONS=false` in Lambda env
 and redeploy.
 
-## 1. Backup the legacy database
+## Prerequisite: mongodump
 
-```bash
-mkdir -p backups
-mongodump --uri="$MONGODB_URI" --db=kinevents \
-  --archive=backups/pre-cutover-$(date -u +%Y%m%dT%H%M%SZ).gz --gzip
-```
+The migration script now runs `mongodump` and (when `KINEVENTS_BACKUP_BUCKET`
+is set) uploads the archive to S3. It aborts if either step fails. Install
+the MongoDB Database Tools on the box that runs the migration before you
+start — `apt install mongodb-database-tools` or
+<https://www.mongodb.com/try/download/database-tools>.
 
-Copy the archive to S3 (replace bucket as applicable):
-
-```bash
-aws s3 cp backups/pre-cutover-*.gz s3://kinevents-backups/db/
-```
-
-Confirm the archive size is non-zero and the file exists in S3 before
-continuing.
-
-## 2. Dry-run the migration
+## 1. Backup + dry-run (combined — the script does step 1 for you)
 
 ```bash
 cd BackEnd
+export KINEVENTS_BACKUP_BUCKET=kinevents-backups
 npm run migrate:split -- --dry-run
 ```
 
