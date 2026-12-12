@@ -1290,10 +1290,10 @@ const swaggerDocument: OpenAPIV3_0 = {
       post: {
         tags: ['Admin'],
         summary: 'Run data cleanup',
-        description: 'Deletes notifications older than 1 hour, past events older than 1 day, and email logs older than 1 day. Admin only.',
+        description: 'Deletes READ notifications older than 30 days, email logs older than 30 days, and access-request history older than 30 days. Past events are kept forever as history. Admin only.',
         security: [{ bearerAuth: [] }],
         responses: {
-          '200': { description: 'Cleanup completed: removes notifications and events older than 1 hour/day, and email logs older than 1 day' },
+          '200': { description: 'Cleanup completed: removes notifications, email logs and access-request history past their retention windows (30 days).' },
           '401': { description: 'Unauthorized' },
           '403': { description: 'Admin required' },
         },
