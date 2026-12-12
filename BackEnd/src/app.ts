@@ -36,6 +36,7 @@ import usersHandler from '../api/users/index'
 import promoteUserHandler from '../api/users/promote'
 import debugDbHandler from '../api/debug/db'
 import configFlagsHandler from '../api/config/flags'
+import configAdminPagesHandler from '../api/config/admin-pages'
 import icsFeedHandler from '../api/ics/feed'
 import icsRotateHandler from '../api/me/ics/rotate'
 import eventCommentsHandler from '../api/events/[eventId]/comments'
@@ -114,6 +115,7 @@ export const routes = [
   { method: 'all', path: '/api/admin/invalid-phones', handler: invalidPhonesHandler },
   { method: 'all', path: '/api/debug/db', handler: debugDbHandler },
   { method: 'all', path: '/api/config/flags', handler: configFlagsHandler },
+  { method: 'all', path: '/api/config/admin-pages', handler: configAdminPagesHandler },
   { method: 'all', path: '/api/ics/feed', handler: icsFeedHandler },
   { method: 'all', path: '/api/me/ics/rotate', handler: icsRotateHandler },
   { method: 'all', path: '/api/events/:eventId/comments/:commentId', handler: eventCommentByIdHandler },
