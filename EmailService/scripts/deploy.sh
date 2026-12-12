@@ -38,6 +38,7 @@ fi
 
 EMAIL_FROM_NAME="${EMAIL_FROM_NAME:-KinEvents}"
 EMAIL_LOGS_RETENTION_DAYS="${EMAIL_LOGS_RETENTION_DAYS:-30}"
+EMAIL_DEDUP_RETENTION_DAYS="${EMAIL_DEDUP_RETENTION_DAYS:-2}"
 
 echo ">>> Building TypeScript"
 npm run build
@@ -70,7 +71,8 @@ sam deploy \
     "ParameterKey=GmailAppPassword,ParameterValue=placeholder-overridden-post-deploy" \
     "ParameterKey=EmailFromName,ParameterValue=$EMAIL_FROM_NAME" \
     "ParameterKey=EmailServiceApiKey,ParameterValue=$EMAIL_SERVICE_API_KEY" \
-    "ParameterKey=EmailLogsRetentionDays,ParameterValue=$EMAIL_LOGS_RETENTION_DAYS"
+    "ParameterKey=EmailLogsRetentionDays,ParameterValue=$EMAIL_LOGS_RETENTION_DAYS" \
+    "ParameterKey=EmailDedupRetentionDays,ParameterValue=$EMAIL_DEDUP_RETENTION_DAYS"
 SAM_EXIT=$?
 set -e
 if [ "$SAM_EXIT" -ne 0 ]; then
@@ -92,12 +94,18 @@ TABLE_NAME=$(aws cloudformation describe-stack-resource \
   --logical-resource-id EmailLogsTable \
   --query 'StackResourceDetail.PhysicalResourceId' \
   --output text)
+DEDUP_TABLE_NAME=$(aws cloudformation describe-stack-resource \
+  --stack-name "$STACK_NAME" \
+  --region "$REGION" \
+  --logical-resource-id EmailDedupTable \
+  --query 'StackResourceDetail.PhysicalResourceId' \
+  --output text)
 
 echo ">>> Overwriting Lambda env vars with the real GmailAppPassword"
 aws lambda update-function-configuration \
   --function-name "$FN_NAME" \
   --region "$REGION" \
-  --environment "Variables={NODE_ENV=production,GMAIL_USER=$GMAIL_USER,GMAIL_APP_PASSWORD=$GMAIL_APP_PASSWORD,EMAIL_FROM_NAME=$EMAIL_FROM_NAME,EMAIL_SERVICE_API_KEY=$EMAIL_SERVICE_API_KEY,EMAIL_LOGS_TABLE=$TABLE_NAME,EMAIL_LOGS_RETENTION_DAYS=$EMAIL_LOGS_RETENTION_DAYS}" \
+  --environment "Variables={NODE_ENV=production,GMAIL_USER=$GMAIL_USER,GMAIL_APP_PASSWORD=$GMAIL_APP_PASSWORD,EMAIL_FROM_NAME=$EMAIL_FROM_NAME,EMAIL_SERVICE_API_KEY=$EMAIL_SERVICE_API_KEY,EMAIL_LOGS_TABLE=$TABLE_NAME,EMAIL_LOGS_RETENTION_DAYS=$EMAIL_LOGS_RETENTION_DAYS,EMAIL_DEDUP_TABLE=$DEDUP_TABLE_NAME,EMAIL_DEDUP_RETENTION_DAYS=$EMAIL_DEDUP_RETENTION_DAYS}" \
   --no-cli-pager >/dev/null
 
 echo ">>> Done."

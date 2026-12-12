@@ -3,6 +3,8 @@ import { resolve } from 'path'
 
 import { MongoClient } from 'mongodb'
 
+import { featureFlags } from './FeatureFlags'
+import { ShadowSync } from '../db/ShadowSync'
 import type { IAccessRequest } from '../interfaces/auth.interface'
 import type { IContentBlock } from '../interfaces/content.interface'
 import type { IEvent } from '../interfaces/event.interface'
@@ -437,6 +439,10 @@ async function _doPersist(): Promise<void> {
 
   if (result.upsertedId) {
     console.log('[DB] Upserted new document:', result.upsertedId)
+  }
+
+  if (featureFlags.shadowWrites) {
+    await ShadowSync.mirror(data)
   }
 }
 
