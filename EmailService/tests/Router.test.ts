@@ -1,5 +1,6 @@
 import { Router } from '../src/api/Router'
 import { EmailService } from '../src/services/EmailService'
+import { InMemoryEmailDedupRepository } from '../src/repositories/InMemoryEmailDedupRepository'
 import { InMemoryEmailLogRepository } from '../src/repositories/InMemoryEmailLogRepository'
 import { TemplateRegistry } from '../src/templates/TemplateRegistry'
 import type { ISendMailOptions, ITransport } from '../src/services/ITransport'
@@ -18,7 +19,8 @@ describe('Router', () => {
   const buildRouter = () => {
     const transport = new FakeTransport()
     const repo = new InMemoryEmailLogRepository()
-    const service = new EmailService(transport, repo, TemplateRegistry.default())
+    const dedup = new InMemoryEmailDedupRepository()
+    const service = new EmailService(transport, repo, dedup, TemplateRegistry.default())
     return { transport, repo, router: new Router(service) }
   }
 

@@ -1,6 +1,7 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult, Context } from 'aws-lambda'
 import { AppConfig } from './config/AppConfig'
 import { Router } from './api/Router'
+import { DynamoEmailDedupRepository } from './repositories/DynamoEmailDedupRepository'
 import { DynamoEmailLogRepository } from './repositories/DynamoEmailLogRepository'
 import { EmailService } from './services/EmailService'
 import { NodemailerTransport } from './services/NodemailerTransport'
@@ -12,8 +13,9 @@ function buildRouter(): Router {
   AppConfig.assertReady()
   const transport = new NodemailerTransport()
   const repository = new DynamoEmailLogRepository()
+  const dedup = new DynamoEmailDedupRepository()
   const templates = TemplateRegistry.default()
-  const service = new EmailService(transport, repository, templates)
+  const service = new EmailService(transport, repository, dedup, templates)
   return new Router(service)
 }
 
