@@ -1,28 +1,37 @@
 import { useState } from 'react'
 import { Outlet, Link } from 'react-router-dom'
-import { LayoutDashboard, Users, Calendar, UserCheck, Settings, Bell, Shield, Menu, Cake, Flag } from 'lucide-react'
+import { LayoutDashboard, Users, Calendar, UserCheck, Settings, Bell, Shield, Menu, Cake, Flag, Gift, Mail, Receipt } from 'lucide-react'
 import { Sidebar } from '@/components/shared/Sidebar'
 import { useAdminDashboard } from '@/admin/hooks/useAdmin'
 import { Avatar } from '@/components/ui/Avatar'
 import { useAuth } from '@/hooks/useAuth'
+import { useAdminPages } from '@/features/adminPages/useAdminPages'
+import type { AdminPageId } from '@/features/adminPages/types'
 
 export function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { data } = useAdminDashboard()
   const { user } = useAuth()
   const pendingCount = data?.accessRequests.pending ?? 0
+  const { pages } = useAdminPages()
+  const can = (id: AdminPageId): boolean => pages.includes(id)
 
+  // Admin pages are gated by AdminPagePolicy on the backend. Entries that the
+  // current user cannot access are filtered out below.
   const ADMIN_NAV_ITEMS = [
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
-    { icon: Calendar, label: 'Events', path: '/admin/events' },
+    can('admin-home') && { icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
+    can('manage-events') && { icon: Calendar, label: 'Events', path: '/admin/events' },
     { icon: Cake, label: 'Birthdays', path: '/birthdays' },
     { icon: Users, label: 'Family Members', path: '/family' },
-    { icon: UserCheck, label: 'Access Requests', path: '/admin/access-requests', badge: pendingCount },
-    { icon: Users, label: 'User Management', path: '/admin/users' },
+    can('access-requests') && { icon: UserCheck, label: 'Access Requests', path: '/admin/access-requests', badge: pendingCount },
+    can('manage-users') && { icon: Users, label: 'User Management', path: '/admin/users' },
+    can('pending-contributions') && { icon: Gift, label: 'Pending Contributions', path: '/admin/pending-contributions' },
+    can('payments-ledger') && { icon: Receipt, label: 'Records', path: '/admin/ledger' },
     { icon: Bell, label: 'Notifications', path: '/notifications' },
-    { icon: Settings, label: 'Settings', path: '/admin/settings' },
-    { icon: Flag, label: 'Feature Flags', path: '/admin/feature-flags' },
-  ]
+    can('site-settings') && { icon: Settings, label: 'Settings', path: '/admin/settings' },
+    can('feature-flags') && { icon: Flag, label: 'Feature Flags', path: '/admin/feature-flags' },
+    can('emails-today') && { icon: Mail, label: 'Emails today', path: '/admin/emails-today' },
+  ].filter(Boolean) as { icon: typeof LayoutDashboard; label: string; path: string; badge?: number }[]
 
   return (
     <div className="min-h-screen bg-background">
