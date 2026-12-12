@@ -27,3 +27,7 @@ The verdict recommendations assume the Phase 1 extracted `EmailService` is the m
 | 13 | [AdminAnalytics.md](./AdminAnalytics.md) |
 | 14 | [AdminParity.md](./AdminParity.md) |
 | 15 | [AdminHandover.md](./AdminHandover.md) |
+| 16 | [Gamification.md](./Gamification.md) |
+| 17 | [TriviaAndQuizzes.md](./TriviaAndQuizzes.md) |
+| 18 | [SmallerFeatures.md](./SmallerFeatures.md) |
+| 19 | [MobileApp.md](./MobileApp.md) |
