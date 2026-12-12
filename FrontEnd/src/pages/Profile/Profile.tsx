@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import { useProfile } from '@/features/users/hooks/useProfile'
 import type { NotificationChannel, NotificationLevel } from '@/features/auth/types/auth.types'
-import { Shield, LogOut } from 'lucide-react'
+import { KeyRound, LogOut, Shield } from 'lucide-react'
 import { isValidPhone, normalizePhoneOptional, formatPhoneAsYouType } from '@/utils/phone'
 
 export function Profile() {
@@ -117,6 +117,23 @@ export function Profile() {
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/admin')}>
             Open
+          </Button>
+        </Card>
+      )}
+
+      {(user.role === 'admin' || user.role === 'manager') && (
+        <Card className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <KeyRound className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="font-semibold text-sm">Admin PIN</p>
+              <p className="text-xs text-muted-foreground">Set, change, and manage trusted devices</p>
+            </div>
+          </div>
+          <Button type="button" variant="secondary" size="sm" onClick={() => navigate('/account/pin')}>
+            Manage
           </Button>
         </Card>
       )}

@@ -101,5 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     { expiresIn: '7d' },
   )
 
-  res.status(200).json({ success: true, data: { token } })
+  const { pinHash: _pinHash, ...safeUser } = target as typeof target & { pinHash?: string | null }
+  void _pinHash
+  res.status(200).json({ success: true, data: { token, user: safeUser } })
 }

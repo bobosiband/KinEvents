@@ -44,3 +44,6 @@ db.json
 
 # AI tool scratch
 .claude
+
+# Mongo cutover backups (locals only; S3 copy is authoritative)
+BackEnd/backups/

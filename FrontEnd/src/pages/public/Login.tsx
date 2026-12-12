@@ -4,10 +4,12 @@ import { Heart, Mail } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useLogin } from '@/features/auth/hooks/useLogin'
 import { useAuthStore } from '@/features/auth/store/authStore'
+import { usePinChallengeStore } from '@/features/auth/store/pinChallengeStore'
 
 export function Login() {
   const navigate = useNavigate()
   const setAuth = useAuthStore(state => state.setAuth)
+  const setPinChallenge = usePinChallengeStore(state => state.setChallenge)
   const mutation = useLogin()
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
@@ -18,6 +20,15 @@ export function Login() {
     setError('')
     mutation.mutate({ email }, {
       onSuccess: (data) => {
+        if (data.pinRequired && data.challengeToken) {
+          setPinChallenge(data.challengeToken, email)
+          navigate('/pin-challenge', { replace: true })
+          return
+        }
+        if (!data.user || !data.token) {
+          setError('Login response missing token. Please try again.')
+          return
+        }
         setAuth(data.user, data.token)
         navigate(data.user.role === 'admin' ? '/admin' : '/home', { replace: true })
       },
