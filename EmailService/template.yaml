@@ -30,6 +30,10 @@ Parameters:
     Type: Number
     Default: 30
     Description: How long email log rows live before DynamoDB TTL deletes them
+  EmailDedupRetentionDays:
+    Type: Number
+    Default: 2
+    Description: How long dedup markers live before DynamoDB TTL deletes them
 
 Resources:
   EmailLogsTable:
@@ -60,6 +64,21 @@ Resources:
         AttributeName: expiresAt
         Enabled: true
 
+  EmailDedupTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: EmailDedup
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: dedupKey
+          AttributeType: S
+      KeySchema:
+        - AttributeName: dedupKey
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
   EmailServiceFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -74,9 +93,13 @@ Resources:
           EMAIL_SERVICE_API_KEY: !Ref EmailServiceApiKey
           EMAIL_LOGS_TABLE: !Ref EmailLogsTable
           EMAIL_LOGS_RETENTION_DAYS: !Ref EmailLogsRetentionDays
+          EMAIL_DEDUP_TABLE: !Ref EmailDedupTable
+          EMAIL_DEDUP_RETENTION_DAYS: !Ref EmailDedupRetentionDays
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref EmailLogsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EmailDedupTable
       Events:
         SendEmail:
           Type: Api
