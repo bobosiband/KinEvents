@@ -54,7 +54,7 @@ export function Login() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full pl-11 pr-4 py-3 min-h-11 bg-muted rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="you@family.com"
                   required
                   disabled={mutation.isPending}
@@ -66,17 +66,23 @@ export function Login() {
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               disabled={mutation.isPending}
-              className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:shadow-xl transition-shadow disabled:opacity-60"
+              className="w-full py-3 min-h-11 bg-primary text-primary-foreground rounded-xl font-semibold shadow-lg hover:shadow-xl transition-shadow disabled:opacity-60"
             >
               {mutation.isPending ? 'Signing in...' : 'Sign In'}
             </motion.button>
           </form>
 
-          <div className="mt-6 space-y-2 text-center">
-            <Link to="/request-access" className="block text-sm text-primary hover:underline">
+          <div className="mt-6 space-y-1 text-center">
+            <Link
+              to="/request-access"
+              className="flex min-h-11 items-center justify-center text-sm text-primary hover:underline rounded-lg"
+            >
               Don't have access? Request to join
             </Link>
-            <Link to="/" className="block text-sm text-muted-foreground hover:text-foreground">
+            <Link
+              to="/"
+              className="flex min-h-11 items-center justify-center text-sm text-muted-foreground hover:text-foreground rounded-lg"
+            >
               ← Back to home
             </Link>
           </div>

@@ -187,7 +187,7 @@ export function Home() {
       <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold">Upcoming Events</h2>
-          <button onClick={() => navigate('/events')} className="text-sm text-primary font-medium hover:underline">See all</button>
+          <button onClick={() => navigate('/events')} className="inline-flex min-h-11 min-w-11 items-center text-sm text-primary font-medium hover:underline">See all</button>
         </div>
         {events.isLoading && <Loader />}
         {!events.isLoading && (!events.data || events.data.length === 0) && (
@@ -208,7 +208,7 @@ export function Home() {
       <section>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold">Upcoming Birthdays</h2>
-          <button onClick={() => navigate('/birthdays')} className="text-sm text-primary font-medium hover:underline">See all</button>
+          <button onClick={() => navigate('/birthdays')} className="inline-flex min-h-11 min-w-11 items-center text-sm text-primary font-medium hover:underline">See all</button>
         </div>
         {birthdays.isLoading && <Loader />}
         {!birthdays.isLoading && (!birthdays.data || birthdays.data.length === 0) && (

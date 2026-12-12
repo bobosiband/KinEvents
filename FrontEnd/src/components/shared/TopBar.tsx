@@ -14,7 +14,7 @@ export function TopBar({ onOpenMenu, userName, isAdmin = false }: TopBarProps) {
     <header className="lg:hidden sticky top-0 z-30 bg-card/95 backdrop-blur-md border-b border-border px-4 py-3 flex items-center justify-between">
       <button
         onClick={onOpenMenu}
-        className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-muted transition-colors"
+        className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-muted transition-colors"
         aria-label="Open menu"
       >
         <Menu className="w-5 h-5" />
@@ -30,13 +30,17 @@ export function TopBar({ onOpenMenu, userName, isAdmin = false }: TopBarProps) {
         {isAdmin && (
           <Link
             to="/admin"
-            className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-primary/10 text-primary"
+            className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-primary/10 text-primary"
             aria-label="Admin panel"
           >
             <Shield className="w-5 h-5" />
           </Link>
         )}
-        <Link to="/profile" className="w-9 h-9 flex items-center justify-center">
+        <Link
+          to="/profile"
+          className="w-11 h-11 flex items-center justify-center rounded-xl hover:bg-muted"
+          aria-label="Profile"
+        >
           <Avatar name={userName} size="sm" />
         </Link>
       </div>
