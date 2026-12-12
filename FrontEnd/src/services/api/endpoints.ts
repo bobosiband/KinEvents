@@ -34,4 +34,5 @@ export const ENDPOINTS = {
   CHAT_UNREAD_COUNT: '/api/chat/unread-count',
   CHAT_MESSAGE_DELETE: (id: string) => `/api/chat/messages/${id}`,
   CONFIG_FLAGS: '/api/config/flags',
+  ADMIN_EMAIL_LOGS: '/api/admin/email-logs',
 } as const

@@ -12,7 +12,10 @@ export type EmailTemplateName =
   | 'rsvp-confirmation'
   | 'birthday-today'
   | 'birthday-reminder'
+  | 'birthday-wish'
   | 'announcement'
+  | 'login-pin'
+  | 'new-device-alert'
 
 export interface EmailAddress {
   name: string

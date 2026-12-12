@@ -24,6 +24,7 @@ const REQUIRED_STRING_FIELDS: Record<string, readonly string[]> = {
   'announcement': ['recipientName', 'title', 'message'],
   'birthday-reminder': ['recipientName', 'birthdayName', 'daysUntil'],
   'birthday-today': ['recipientName', 'birthdayName'],
+  'birthday-wish': ['recipientName'],
   'event-cancelled': ['recipientName', 'eventTitle'],
   'event-created': ['recipientName', 'eventTitle', 'eventDate', 'eventUrl'],
   'event-reminder': ['recipientName', 'eventTitle', 'eventUrl', 'daysUntil'],
@@ -119,10 +120,26 @@ describe('EmailService contract: dispatcher payloads match template requirements
   })
 
   it('birthday-today sends birthdayName equal to the celebrant', async () => {
-    const user = makeUser({ name: 'Mom' })
-    await emailDispatcher.onBirthdayToday(user)
+    const birthday = makeUser({ name: 'Mom' })
+    const notify = makeUser({ name: 'Alex' })
+    await emailDispatcher.onBirthdayToday(birthday, notify)
     expect(captured).toHaveLength(1)
     expect(captured[0].context.birthdayName).toBe('Mom')
+    expect(captured[0].context.recipientName).toBe('Alex')
+  })
+
+  it('birthday-today refuses to notify the celebrant about their own birthday', async () => {
+    const user = makeUser({ name: 'Mom' })
+    await emailDispatcher.onBirthdayToday(user, user)
+    expect(captured).toHaveLength(0)
+  })
+
+  it('birthday-wish goes to the birthday person with just their name', async () => {
+    const user = makeUser({ name: 'Mom' })
+    await emailDispatcher.onBirthdayWish(user)
+    expect(captured).toHaveLength(1)
+    expect(captured[0].templateName).toBe('birthday-wish')
+    expect(captured[0].context.recipientName).toBe('Mom')
   })
 
   it('event-reminder stringifies daysUntil', async () => {
@@ -220,8 +237,10 @@ describe('EmailService contract: dispatcher payloads match template requirements
     await emailDispatcher.onEventCancelled(makeEvent(user.id), [user])
     await emailDispatcher.onEventReminder(makeEvent(user.id), [user], 2)
     await emailDispatcher.onRsvpConfirmed(makeEvent(user.id), user, 'yes')
-    await emailDispatcher.onBirthdayToday(user)
-    await emailDispatcher.onBirthdayReminder(user, user, 5)
+    const otherUser = makeUser({ name: 'Other' })
+    await emailDispatcher.onBirthdayToday(user, otherUser)
+    await emailDispatcher.onBirthdayWish(user)
+    await emailDispatcher.onBirthdayReminder(user, otherUser, 5)
     await emailDispatcher.onAnnouncement('t', 'm', [user])
     await emailDispatcher.onAccessRequested(makeAccessRequest())
 

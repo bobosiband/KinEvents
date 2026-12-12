@@ -7,6 +7,7 @@ import { AnnouncementTemplate } from './AnnouncementTemplate'
 import { BaseEmailTemplate } from './BaseEmailTemplate'
 import { BirthdayReminderTemplate } from './BirthdayReminderTemplate'
 import { BirthdayTodayTemplate } from './BirthdayTodayTemplate'
+import { BirthdayWishTemplate } from './BirthdayWishTemplate'
 import { EventCancelledTemplate } from './EventCancelledTemplate'
 import { EventCreatedTemplate } from './EventCreatedTemplate'
 import { EventReminderTemplate } from './EventReminderTemplate'
@@ -39,6 +40,7 @@ export class TemplateRegistry {
       new RsvpConfirmationTemplate(),
       new BirthdayTodayTemplate(),
       new BirthdayReminderTemplate(),
+      new BirthdayWishTemplate(),
       new AnnouncementTemplate(),
       new LoginPinTemplate(),
       new NewDeviceAlertTemplate(),

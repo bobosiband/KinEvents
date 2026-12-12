@@ -300,10 +300,12 @@ describe('Coverage Improvements', () => {
       updatedAt: new Date().toISOString(),
     })
 
-    // Generate reminders with daysAhead=0 (today only)
+    // Generate reminders with daysAhead=0 (today only). With a single
+    // approved user who is also the celebrant, we emit a self-wish and
+    // zero "birthday_today" alerts (nobody to alert).
     const reminders = await birthdayService.generateBirthdayReminders(0, today)
     expect(reminders).toHaveLength(1)
-    expect(reminders[0]?.type).toBe('birthday_today')
+    expect(reminders[0]?.type).toBe('birthday_wish')
     expect(reminders[0]?.payload.daysUntil).toBe('0')
   })
 

@@ -13,21 +13,18 @@ describe('Bugfix regressions', () => {
     const user = { id: 'u1', email: 'a@b.com', name: 'A' } as any
     getData().users.push(user)
 
-    // spy on emailService.send and emailDispatcher methods
-    const sendSpy = jest.spyOn(emailService, 'send')
     const dispatcherModule = require('../src/services/email-dispatcher.service')
     const accessApprovedSpy = jest.spyOn(dispatcherModule.emailDispatcher, 'onAccessApproved')
     const welcomeSpy = jest.spyOn(dispatcherModule.emailDispatcher, 'onWelcome')
 
-    // Create an access request first, then approve it
     const request = await authService.requestAccess({ name: user.name, email: user.email })
     await authService.approveAccess(request.id)
 
     expect(accessApprovedSpy).toHaveBeenCalled()
-    // emailService.send should not be called directly
-    expect(sendSpy).not.toHaveBeenCalled()
+    // Raw `emailService.send(payload, meta)` no longer exists — every send
+    // must go through the typed sendTemplate path.
+    expect((emailService as unknown as Record<string, unknown>).send).toBeUndefined()
 
-    sendSpy.mockRestore()
     accessApprovedSpy.mockRestore()
     welcomeSpy.mockRestore()
   })
@@ -67,12 +64,14 @@ describe('Bugfix regressions', () => {
     notifySpy.mockRestore()
   })
 
-  test('BUG-05: emailService.send is a no-op in test mode and does not write to legacy emailLogs', async () => {
+  test('BUG-05: emailService.sendTemplate is a no-op in test mode and does not write to legacy emailLogs', async () => {
     process.env.NODE_ENV = 'test'
     const logBefore = getData().emailLogs.length
-    const res = await emailService.send(
-      { to: { email: 'x@y.com', name: 'x' } as any, subject: 's', html: '<p>a</p>' } as any,
-      { templateName: 'test_template' as any, recipientId: 'test-recipient' }
+    const res = await emailService.sendTemplate(
+      'welcome',
+      { recipientName: 'x', loginUrl: 'https://app.test/login' },
+      { email: 'x@y.com', name: 'x' },
+      'test-recipient',
     )
     expect(res).toBe(true)
     expect(getData().emailLogs.length).toBe(logBefore)
