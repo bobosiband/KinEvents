@@ -70,7 +70,8 @@ type ContributionStatus =
 | `GET` | `/api/gift-pools/:id/pending-contributions` | admin | List pending contributions |
 | `POST` | `/api/gift-pools/:id/approve-contribution` | admin | Approve a contribution |
 | `POST` | `/api/gift-pools/:id/reject-contribution` | admin | Reject a contribution |
-| `POST` | `/api/gift-pools/:id/confirm-received` | birthday user/admin | Confirm gift received |
+| `POST` | `/api/gift-pools/:id/confirm-received` | admin/manager | Confirm gift received (closes pool) |
+| `POST` | `/api/gift-pools/:id/reopen` | admin/manager | Reopen a closed pool, preserving all contributions and receipt |
 
 ---
 
@@ -141,3 +142,46 @@ progress = confirmedTotal / pool.targetAmount * 100
 ```
 
 The widget shows a progress bar, the confirmed total, and the target amount.
+
+---
+
+## Reopening a Closed Pool
+
+**Endpoint:** `POST /api/gift-pools/:id/reopen` — admin/manager only.
+
+Request body: `{ reason?: string, notifyNonContributors?: boolean }`.
+
+Reopening keeps every existing contribution, `receivedAt`, `confirmedBy`
+and `giftDescription`. Members can continue to contribute to the same
+running total. Each close/reopen writes a `gift_pool.closed` /
+`gift_pool.reopened` audit entry.
+
+If `notifyNonContributors` is `true`, the existing `gift_pool_reminder`
+fan-out runs and `meta.notificationsSent` reports how many went out.
+The default is `false`.
+
+---
+
+## Visibility — who sees what
+
+Backed by `GiftPoolViewPolicy` (`BackEnd/src/auth/policies/GiftPoolViewPolicy.ts`).
+Filtered on the server, not just hidden in the UI.
+
+- **Admin and manager** — full view: pool, every contribution, `totalRaised`,
+  `contributorIds`, `nonContributors`. Response shape:
+  `{ scope: 'full', pool, contributions, contributorIds, nonContributors, totalRaised }`.
+- **Member (including the birthday person)** — scoped view: pool basics
+  (title, status, gift received or not), **only their own contributions**,
+  and `yourTotal`. No total raised, no contributor list, no other
+  people's contributions. Response shape:
+  `{ scope: 'member', pool: <subset>, contributions, yourTotal }`.
+- **Covered members** — a member whose id appears in another contribution's
+  `onBehalfOf` list (without being the payer) sees a stripped entry with
+  `amount: 0`, `coveredByPayerId: <payer-id>` and no note/reference, so
+  the widget can render "Covered by {payer}" without revealing the amount.
+- **Birthday person** — treated as a member so the surprise holds. The
+  widget hides "Your contributions" and shows "This is your gift pool 🎂"
+  instead.
+
+Members attempting to reopen or close a pool get `403` — both actions
+are admin-or-manager.

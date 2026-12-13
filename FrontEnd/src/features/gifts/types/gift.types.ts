@@ -45,8 +45,36 @@ export interface GiftContribution {
   rejectedAt?: string
   rejectionReason?: string
   recordedBy?: string
+  coveredByPayerId?: string
 }
 
+export interface FullGiftPoolView {
+  scope: 'full'
+  pool: GiftPool
+  contributions: GiftContribution[]
+  contributorIds: string[]
+  nonContributors: User[]
+  totalRaised: number
+}
+
+export interface MemberGiftPoolView {
+  scope: 'member'
+  pool: Pick<
+    GiftPool,
+    'id' | 'eventId' | 'birthdayUserId' | 'currency' | 'status' | 'receivedAt' | 'giftDescription' | 'reopenedAt'
+  >
+  contributions: GiftContribution[]
+  yourTotal: number
+}
+
+export type GiftPoolView = FullGiftPoolView | MemberGiftPoolView
+
+/**
+ * Legacy alias kept for the handful of callers that haven't been migrated
+ * to the view union yet. Equivalent to `FullGiftPoolView` — the member
+ * view carries additional fields so only admins/managers should rely on
+ * this shape.
+ */
 export interface GiftPoolStatus {
   pool: GiftPool
   contributions: GiftContribution[]

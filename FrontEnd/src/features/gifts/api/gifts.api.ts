@@ -5,13 +5,13 @@ import type {
   ContributePayload,
   GiftContribution,
   GiftPool,
-  GiftPoolStatus,
+  GiftPoolView,
   RecordContributionPayload,
   ReopenPoolPayload,
 } from '../types/gift.types'
 
-export function getPoolByEvent(eventId: string): Promise<GiftPoolStatus | null> {
-  return getData<GiftPoolStatus | null>(ENDPOINTS.GIFT_POOL_BY_EVENT(eventId))
+export function getPoolByEvent(eventId: string): Promise<GiftPoolView | null> {
+  return getData<GiftPoolView | null>(ENDPOINTS.GIFT_POOL_BY_EVENT(eventId))
 }
 
 export function createPool(payload: {
