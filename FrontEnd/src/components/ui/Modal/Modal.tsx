@@ -1,17 +1,10 @@
-import React, { useEffect, useRef, useCallback } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 
 export interface ModalProps {
-  /**
-   * Preferred prop.
-   */
   isOpen?: boolean
-  /**
-   * Legacy prop alias. Prefer `isOpen`.
-   */
   open?: boolean
   onClose: () => void
-
 
   title?: string
   children: React.ReactNode
@@ -23,28 +16,18 @@ export interface ModalProps {
 }
 
 /**
- * Modal Component
- * 
- * Displays content in a modal dialog with backdrop overlay.
- * Supports keyboard navigation (Escape to close) and focus trapping.
- * 
- * @example
- * const [isOpen, setIsOpen] = useState(false)
- * return (
- *   <>
- *     <button onClick={() => setIsOpen(true)}>Open Modal</button>
- *     <Modal isOpen={isOpen} onClose={() => setIsOpen(false)} title="Confirm">
- *       <p>Are you sure?</p>
- *     </Modal>
- *   </>
- * )
+ * Modal / bottom-sheet dialog.
+ *
+ * Below `sm` the dialog snaps to the bottom of the viewport as a sheet,
+ * scrolling its body while the title and footer stay pinned. At `sm` and
+ * above it's centred. In both cases the body scrolls instead of getting
+ * clipped, the page behind is scroll-locked, and focus is trapped.
  */
 export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(function Modal(
   {
     isOpen,
     open,
     onClose,
-
     title,
     children,
     footer,
@@ -53,133 +36,127 @@ export const Modal = React.forwardRef<HTMLDivElement, ModalProps>(function Modal
     closeOnBackdropClick = true,
     className,
   },
-  ref
+  _ref,
 ) {
   const resolvedIsOpen = open ?? isOpen
   const modalRef = useRef<HTMLDivElement>(null)
 
-  const firstFocusableRef = useRef<HTMLElement>(null)
-  const lastFocusableRef = useRef<HTMLElement>(null)
-
-  // Handle Escape key
   useEffect(() => {
     if (!resolvedIsOpen || !closeOnEscape) return
-
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      }
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose()
     }
-
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [resolvedIsOpen, closeOnEscape, onClose])
 
-  // Focus trap
   useEffect(() => {
-    if (!isOpen) return
+    if (!resolvedIsOpen) return
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return
-
-      const focusableElements = modalRef.current?.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      )
-
-      if (!focusableElements || focusableElements.length === 0) return
-
-      const firstElement = focusableElements[0] as HTMLElement
-      const lastElement = focusableElements[focusableElements.length - 1] as HTMLElement
-
-      if (e.shiftKey) {
-        if (document.activeElement === firstElement) {
-          e.preventDefault()
-          lastElement.focus()
-        }
-      } else {
-        if (document.activeElement === lastElement) {
-          e.preventDefault()
-          firstElement.focus()
-        }
-      }
+    const previousOverflow = document.body.style.overflow
+    const previousPaddingRight = document.body.style.paddingRight
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    document.body.style.overflow = 'hidden'
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`
     }
 
-    const handleBackdropClick = (e: MouseEvent) => {
-      if (!closeOnBackdropClick) return
-      if (e.target === e.currentTarget) {
-        onClose()
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (e.key !== 'Tab') return
+      const focusable = modalRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusable || focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
       }
     }
 
     document.addEventListener('keydown', handleKeyDown)
-
-    const backdrop = modalRef.current?.parentElement
-    if (backdrop) {
-      backdrop.addEventListener('click', handleBackdropClick)
-    }
-
-    // Focus first focusable element
-    const focusableElements = modalRef.current?.querySelectorAll(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    const focusable = modalRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     )
-    if (focusableElements && focusableElements.length > 0) {
-      (focusableElements[0] as HTMLElement).focus()
-    }
+    focusable?.[0]?.focus()
 
     return () => {
+      document.body.style.overflow = previousOverflow
+      document.body.style.paddingRight = previousPaddingRight
       document.removeEventListener('keydown', handleKeyDown)
-      if (backdrop) {
-        backdrop.removeEventListener('click', handleBackdropClick)
-      }
     }
-  }, [isOpen, closeOnBackdropClick, onClose])
+  }, [resolvedIsOpen])
 
   if (!resolvedIsOpen) return null
 
   const sizeClasses: Record<NonNullable<ModalProps['size']>, string> = {
-    sm: 'max-w-md',
-    md: 'max-w-xl',
-    lg: 'max-w-3xl',
+    sm: 'sm:max-w-md',
+    md: 'sm:max-w-xl',
+    lg: 'sm:max-w-3xl',
   }
 
   const modalClasses = [
-    'relative w-[min(92vw,100%)] rounded-3xl border border-border bg-background p-6 shadow-2xl',
+    'relative flex w-full flex-col overflow-hidden bg-background shadow-2xl',
+    'rounded-t-3xl sm:rounded-3xl sm:border sm:border-border',
+    'max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-4rem)]',
     sizeClasses[size],
     className || '',
   ].filter(Boolean).join(' ')
 
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>): void => {
+    if (!closeOnBackdropClick) return
+    if (e.target === e.currentTarget) onClose()
+  }
+
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm" role="presentation">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-contain bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
+      role="presentation"
+      onClick={handleBackdropClick}
+    >
       <div
         ref={modalRef}
         className={modalClasses}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? 'modal-title' : undefined}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {title && (
-          <div className="mb-4 flex items-start justify-between gap-3">
+        {title ? (
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 px-6 pt-6 pb-4">
             <h2 id="modal-title" className="text-xl font-semibold">
               {title}
             </h2>
             <button
               type="button"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground transition hover:bg-muted/80 hover:text-foreground"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition hover:bg-muted/80 hover:text-foreground"
               onClick={onClose}
               aria-label="Close modal"
             >
               ×
             </button>
           </div>
-        )}
+        ) : null}
 
-        <div className="space-y-4">{children}</div>
+        <div
+          data-testid="modal-body"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-4"
+        >
+          {children}
+        </div>
 
-        {footer && <div className="mt-6 flex flex-wrap justify-end gap-3">{footer}</div>}
+        {footer ? (
+          <div className="shrink-0 flex flex-wrap justify-end gap-3 border-t border-border/60 px-6 py-4 bg-background">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>,
-    document.body
+    document.body,
   )
 })
 
