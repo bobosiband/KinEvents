@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { closePool, confirmReceived, contribute, createPool, getPoolByEvent, approveContribution, rejectContribution, recordContribution } from '../api/gifts.api'
-import type { ConfirmReceivedPayload, ContributePayload, RecordContributionPayload } from '../types/gift.types'
+import { closePool, confirmReceived, contribute, createPool, getPoolByEvent, approveContribution, rejectContribution, recordContribution, reopenPool } from '../api/gifts.api'
+import type { ConfirmReceivedPayload, ContributePayload, RecordContributionPayload, ReopenPoolPayload } from '../types/gift.types'
 
 export function useGiftPool(eventId: string) {
   return useQuery({
@@ -77,6 +77,17 @@ export function useRecordContribution(poolId: string, eventId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: RecordContributionPayload) => recordContribution(poolId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gift-pool', eventId] })
+    },
+  })
+}
+
+export function useReopenPool(eventId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ poolId, payload }: { poolId: string; payload?: ReopenPoolPayload }) =>
+      reopenPool(poolId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gift-pool', eventId] })
     },

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, ChevronDown, ChevronUp, Gift, Lock, Plus, Users } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ChevronUp, Gift, Lock, Plus, RefreshCw, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import type { User } from '@/features/auth/types/auth.types'
-import { useClosePool, useConfirmReceived, useCreatePool, useGiftPool, useApproveContribution, useRejectContribution } from '../hooks/useGifts'
+import { useClosePool, useConfirmReceived, useCreatePool, useGiftPool, useApproveContribution, useRejectContribution, useReopenPool } from '../hooks/useGifts'
 import { ContributeForm } from './ContributeForm'
 import { RecordPaymentForm } from './RecordPaymentForm'
 
@@ -34,11 +34,15 @@ export function GiftPoolWidget({
   const confirmReceived = useConfirmReceived(eventId)
   const approve = useApproveContribution(eventId)
   const reject = useRejectContribution(eventId)
+  const reopenPool = useReopenPool(eventId)
   const [contributing, setContributing] = useState(false)
   const [recordingPayment, setRecordingPayment] = useState(false)
   const [showNonContributors, setShowNonContributors] = useState(false)
   const [confirmingReceipt, setConfirmingReceipt] = useState(false)
   const [giftDescription, setGiftDescription] = useState('')
+  const [reopening, setReopening] = useState(false)
+  const [reopenReason, setReopenReason] = useState('')
+  const [reopenNotify, setReopenNotify] = useState(false)
 
   if (isLoading) return null
 
@@ -110,11 +114,14 @@ export function GiftPoolWidget({
           <Badge tone={isConfirmed ? 'success' : pool.status === 'open' ? 'primary' : 'neutral'} pill>
             {isConfirmed ? '✓ Received' : pool.status}
           </Badge>
+          {pool.reopenedAt && pool.status === 'open' ? (
+            <Badge tone="primary" pill>Open for more contributions</Badge>
+          ) : null}
         </div>
 
-        {isAdmin && !isConfirmed ? (
+        {isAdmin ? (
           <div className="flex gap-2 flex-wrap">
-            {pool.status === 'open' ? (
+            {pool.status === 'open' && !isConfirmed ? (
               <>
                 <Button
                   type="button"
@@ -142,15 +149,28 @@ export function GiftPoolWidget({
                 </Button>
               </>
             ) : null}
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setConfirmingReceipt(true)}
-              icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-            >
-              Confirm Received
-            </Button>
+            {!isConfirmed ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setConfirmingReceipt(true)}
+                icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+              >
+                Confirm Received
+              </Button>
+            ) : null}
+            {pool.status === 'closed' ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setReopening(true)}
+                icon={<RefreshCw className="h-3.5 w-3.5" />}
+              >
+                Reopen pool
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -366,6 +386,74 @@ export function GiftPoolWidget({
               onClick={() => {
                 setConfirmingReceipt(false)
                 setGiftDescription('')
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        title="Reopen gift pool"
+        open={reopening}
+        onClose={() => {
+          setReopening(false)
+          setReopenReason('')
+          setReopenNotify(false)
+        }}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Reopening keeps the gift receipt, every existing contribution and the running total. More family can chip in and their contributions add to the same pool.
+          </p>
+          <Input
+            label="Reason (optional)"
+            value={reopenReason}
+            onChange={event => setReopenReason(event.target.value)}
+            hint='e.g. "cousin asked if she could still contribute"'
+            fullWidth
+          />
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={reopenNotify}
+              onChange={event => setReopenNotify(event.target.checked)}
+              className="mt-0.5 h-5 w-5"
+            />
+            <span>Notify members who haven't contributed yet (sends the gift-pool reminder).</span>
+          </label>
+          <div className="flex gap-3">
+            <Button
+              type="button"
+              loading={reopenPool.isPending}
+              onClick={() => {
+                reopenPool.mutate(
+                  { poolId: pool.id, payload: { reason: reopenReason || undefined, notifyNonContributors: reopenNotify } },
+                  {
+                    onSuccess: res => {
+                      const meta = res as unknown as { meta?: { notificationsSent?: number } }
+                      const sent = meta?.meta?.notificationsSent ?? 0
+                      toast.success(sent > 0 ? `Pool reopened · ${sent} reminder${sent === 1 ? '' : 's'} sent` : 'Pool reopened')
+                      setReopening(false)
+                      setReopenReason('')
+                      setReopenNotify(false)
+                    },
+                    onError: err => toast.error(err instanceof Error ? err.message : 'Failed to reopen'),
+                  },
+                )
+              }}
+              icon={<RefreshCw className="h-4 w-4" />}
+            >
+              Reopen pool
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setReopening(false)
+                setReopenReason('')
+                setReopenNotify(false)
               }}
             >
               Cancel

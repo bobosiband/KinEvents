@@ -197,6 +197,66 @@ describe('GiftPoolService', () => {
     it('throws for unknown pool id', async () => {
       await expect(giftPoolService.closePool(randomUUID())).rejects.toThrow('not found')
     })
+
+    it('records closedAt + closedBy and writes an audit entry when an actor is passed', async () => {
+      const actorId = randomUUID()
+      const pool = await giftPoolService.createPool({
+        eventId: randomUUID(), birthdayUserId: randomUUID(), createdBy: randomUUID(),
+      })
+      const closed = await giftPoolService.closePool(pool.id, actorId)
+      expect(closed.closedAt).toBeTruthy()
+      expect(closed.closedBy).toBe(actorId)
+      const audits = getData().auditLogs.filter((row) => row.action === 'gift_pool.closed')
+      expect(audits.some((row) => row.actorId === actorId && row.poolId === pool.id)).toBe(true)
+    })
+  })
+
+  describe('reopenPool', () => {
+    it('reopens a closed pool, preserves confirmed gift state and audits the actor', async () => {
+      const pool = await giftPoolService.createPool({
+        eventId: randomUUID(), birthdayUserId: randomUUID(), createdBy: randomUUID(),
+      })
+      const adminId = randomUUID()
+      await giftPoolService.confirmReceived(pool.id, adminId, 'Amazon voucher')
+      const reopened = await giftPoolService.reopenPool(pool.id, adminId, 'cousin asked')
+      expect(reopened.status).toBe('open')
+      expect(reopened.reopenedAt).toBeTruthy()
+      expect(reopened.reopenedBy).toBe(adminId)
+      expect(reopened.reopenReason).toBe('cousin asked')
+      expect(reopened.receivedAt).toBeTruthy()
+      expect(reopened.confirmedBy).toBe(adminId)
+      expect(reopened.giftDescription).toBe('Amazon voucher')
+      const audit = getData().auditLogs.find((row) => row.action === 'gift_pool.reopened' && row.poolId === pool.id)
+      expect(audit).toBeTruthy()
+      expect(audit?.actorId).toBe(adminId)
+    })
+
+    it('rejects reopening an open pool', async () => {
+      const pool = await giftPoolService.createPool({
+        eventId: randomUUID(), birthdayUserId: randomUUID(), createdBy: randomUUID(),
+      })
+      await expect(giftPoolService.reopenPool(pool.id, randomUUID())).rejects.toThrow('already open')
+    })
+
+    it('throws for unknown pool id', async () => {
+      await expect(giftPoolService.reopenPool(randomUUID(), randomUUID())).rejects.toThrow('not found')
+    })
+
+    it('does not reset the running total — contributions survive a reopen', async () => {
+      const birthdayUserId = randomUUID()
+      const payer = randomUUID()
+      const pool = await giftPoolService.createPool({
+        eventId: randomUUID(), birthdayUserId, createdBy: randomUUID(),
+      })
+      await giftPoolService.addContribution({
+        poolId: pool.id, paidBy: payer, onBehalfOf: [payer], amount: 25,
+      })
+      await giftPoolService.confirmReceived(pool.id, randomUUID())
+      await giftPoolService.reopenPool(pool.id, randomUUID())
+      const contributions = getData().giftContributions.filter((c) => c.poolId === pool.id)
+      expect(contributions).toHaveLength(1)
+      expect(contributions[0].amount).toBe(25)
+    })
   })
 
   describe('confirmReceived', () => {

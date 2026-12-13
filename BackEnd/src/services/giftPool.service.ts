@@ -284,12 +284,45 @@ export class GiftPoolService {
     return contribution
   }
 
-  async closePool(poolId: string): Promise<IGiftPool> {
+  async closePool(poolId: string, closedBy?: string): Promise<IGiftPool> {
     const db = await readData()
     const pool = db.giftPools.find(p => p.id === poolId)
     if (!pool) throw new Error('Gift pool not found')
+    const now = new Date().toISOString()
     pool.status = 'closed'
-    pool.updatedAt = new Date().toISOString()
+    pool.closedAt = now
+    if (closedBy) pool.closedBy = closedBy
+    pool.updatedAt = now
+    db.auditLogs.push({
+      id: randomUUID(),
+      action: 'gift_pool.closed',
+      actorId: closedBy ?? null,
+      poolId: pool.id,
+      timestamp: now,
+    })
+    await persistData()
+    return pool
+  }
+
+  async reopenPool(poolId: string, reopenedBy: string, reason?: string): Promise<IGiftPool> {
+    const db = await readData()
+    const pool = db.giftPools.find(p => p.id === poolId)
+    if (!pool) throw new Error('Gift pool not found')
+    if (pool.status !== 'closed') throw new Error('Pool is already open')
+    const now = new Date().toISOString()
+    pool.status = 'open'
+    pool.reopenedAt = now
+    pool.reopenedBy = reopenedBy
+    if (reason?.trim()) pool.reopenReason = reason.trim()
+    pool.updatedAt = now
+    db.auditLogs.push({
+      id: randomUUID(),
+      action: 'gift_pool.reopened',
+      actorId: reopenedBy,
+      poolId: pool.id,
+      reason: reason?.trim() || undefined,
+      timestamp: now,
+    })
     await persistData()
     return pool
   }
@@ -342,11 +375,21 @@ export class GiftPoolService {
     if (!pool) throw new Error('Gift pool not found')
     if (pool.receivedAt) throw new Error('Gift receipt already confirmed')
 
-    pool.receivedAt = new Date().toISOString()
+    const now = new Date().toISOString()
+    pool.receivedAt = now
     pool.confirmedBy = confirmedBy
     if (giftDescription?.trim()) pool.giftDescription = giftDescription.trim()
     pool.status = 'closed'
-    pool.updatedAt = new Date().toISOString()
+    pool.closedAt = now
+    pool.closedBy = confirmedBy
+    pool.updatedAt = now
+    db.auditLogs.push({
+      id: randomUUID(),
+      action: 'gift_pool.confirm_received',
+      actorId: confirmedBy,
+      poolId: pool.id,
+      timestamp: now,
+    })
 
     await persistData()
     return pool
