@@ -13,6 +13,7 @@ import { useProfile } from '@/features/users/hooks/useProfile'
 import type { NotificationChannel, NotificationLevel } from '@/features/auth/types/auth.types'
 import { KeyRound, LogOut, Shield } from 'lucide-react'
 import { isValidPhone, normalizePhoneOptional, formatPhoneAsYouType } from '@/utils/phone'
+import { CalendarFeedCard } from '@/features/calendarSync/components/CalendarFeedCard'
 
 export function Profile() {
   const navigate = useNavigate()
@@ -137,6 +138,8 @@ export function Profile() {
           </Button>
         </Card>
       )}
+
+      <CalendarFeedCard />
 
       <form className="space-y-4" onSubmit={submit}>
         <Input label="Name" value={name} onChange={(event) => setName(event.target.value)} error={errors.name} fullWidth />

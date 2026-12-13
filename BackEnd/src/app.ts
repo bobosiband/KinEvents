@@ -39,6 +39,8 @@ import configFlagsHandler from '../api/config/flags'
 import configAdminPagesHandler from '../api/config/admin-pages'
 import icsFeedHandler from '../api/ics/feed'
 import icsRotateHandler from '../api/me/ics/rotate'
+import calendarFeedHandler from '../api/me/calendar-feed'
+import adminResetCalendarTokenHandler from '../api/admin/users/reset-calendar-token'
 import eventCommentsHandler from '../api/events/[eventId]/comments'
 import eventCommentByIdHandler from '../api/events/[eventId]/comments/[commentId]'
 import celebrateEventHandler from '../api/celebrate/[eventId]'
@@ -124,6 +126,8 @@ export const routes = [
   { method: 'all', path: '/api/config/admin-pages', handler: configAdminPagesHandler },
   { method: 'all', path: '/api/ics/feed', handler: icsFeedHandler },
   { method: 'all', path: '/api/me/ics/rotate', handler: icsRotateHandler },
+  { method: 'all', path: '/api/me/calendar-feed', handler: calendarFeedHandler },
+  { method: 'all', path: '/api/admin/users/reset-calendar-token', handler: adminResetCalendarTokenHandler },
   { method: 'all', path: '/api/events/:eventId/comments/:commentId', handler: eventCommentByIdHandler },
   { method: 'all', path: '/api/events/:eventId/comments', handler: eventCommentsHandler },
   { method: 'all', path: '/api/celebrate/:eventId/wishes', handler: celebrateWishesHandler },
