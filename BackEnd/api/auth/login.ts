@@ -91,7 +91,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const rawFingerprint = typeof req.body === 'object' && req.body !== null
         ? ((req.body as { deviceFingerprint?: string }).deviceFingerprint ?? '')
         : ''
-      const trusted = rawFingerprint ? deviceTrustService.find(user.id, rawFingerprint) : null
+      const trusted = rawFingerprint ? await deviceTrustService.find(user.id, rawFingerprint) : null
       if (!trusted) {
         const challengeToken = pinChallengeTokenService.issue(user.id)
         await recordAuthAttempt({ action: 'login.pin.challenge', actorId: user.id, email: inputEmail, ip })
