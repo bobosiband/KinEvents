@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { KeyRound, Mail, ShieldCheck, Trash2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, KeyRound, Mail, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
 import {
   changePin,
   confirmPinSetup,
   forgetDevice,
+  getPinStatus,
   listTrustedDevices,
   requestPinSetupCode,
+  type PinStatus,
   type TrustedDevice,
 } from '@/features/auth/api/pin.api'
 
 type Mode = 'setup' | 'change' | 'devices'
 
 export function PinSettings() {
-  const [mode, setMode] = useState<Mode>('devices')
+  const [mode, setMode] = useState<Mode>('setup')
   const [codeRequested, setCodeRequested] = useState(false)
   const [code, setCode] = useState('')
   const [newPin, setNewPin] = useState('')
@@ -22,20 +24,25 @@ export function PinSettings() {
   const [changeNewPin, setChangeNewPin] = useState('')
   const client = useQueryClient()
 
+  const status = useQuery<PinStatus>({
+    queryKey: ['auth', 'pin-status'],
+    queryFn: getPinStatus,
+  })
+
   const devices = useQuery<TrustedDevice[]>({
     queryKey: ['auth', 'devices'],
     queryFn: listTrustedDevices,
   })
 
   useEffect(() => {
-    /*
-     * If the user has no trusted devices at all they probably haven't set a
-     * PIN yet. Default to the setup tab so the first-time path is obvious.
-     */
-    if (devices.data && devices.data.length === 0 && mode === 'devices') {
-      setMode('setup')
-    }
-  }, [devices.data, mode])
+    if (!status.data) return
+    setMode((prev) => {
+      if (prev !== 'setup' && prev !== 'change' && prev !== 'devices') return 'setup'
+      if (status.data!.pinSet && prev === 'setup') return 'devices'
+      if (!status.data!.pinSet) return 'setup'
+      return prev
+    })
+  }, [status.data])
 
   const requestCode = useMutation({
     mutationFn: requestPinSetupCode,
@@ -53,6 +60,7 @@ export function PinSettings() {
       setNewPin('')
       setCodeRequested(false)
       toast.success('PIN set')
+      client.invalidateQueries({ queryKey: ['auth', 'pin-status'] })
       client.invalidateQueries({ queryKey: ['auth', 'devices'] })
       setMode('change')
     },
@@ -74,9 +82,14 @@ export function PinSettings() {
     onSuccess: () => {
       toast.success('Device forgotten')
       client.invalidateQueries({ queryKey: ['auth', 'devices'] })
+      client.invalidateQueries({ queryKey: ['auth', 'pin-status'] })
     },
     onError: (err: Error) => toast.error(err.message || 'Failed to forget device'),
   })
+
+  const pinSet = Boolean(status.data?.pinSet)
+  const enforced = Boolean(status.data?.enforced)
+  const trustedDevicesCount = status.data?.trustedDevices ?? devices.data?.length ?? 0
 
   return (
     <div className="space-y-6">
@@ -89,8 +102,42 @@ export function PinSettings() {
         </p>
       </header>
 
+      <section data-testid="pin-status" className="rounded-2xl border border-border bg-card p-4 space-y-2">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          {pinSet ? (
+            <>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden />
+              <span>PIN set</span>
+            </>
+          ) : (
+            <>
+              <AlertTriangle className="w-4 h-4 text-amber-600" aria-hidden />
+              <span>No PIN yet</span>
+            </>
+          )}
+        </div>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          {enforced ? (
+            <>
+              <ShieldCheck className="w-4 h-4 text-primary" aria-hidden />
+              <span>PIN login is currently enforced for admins and managers.</span>
+            </>
+          ) : (
+            <>
+              <ShieldAlert className="w-4 h-4" aria-hidden />
+              <span>PIN login is not enforced yet. You can still set a PIN now.</span>
+            </>
+          )}
+        </div>
+        {trustedDevicesCount > 0 ? (
+          <div className="text-xs text-muted-foreground">
+            {trustedDevicesCount} device{trustedDevicesCount === 1 ? '' : 's'} currently trusted.
+          </div>
+        ) : null}
+      </section>
+
       <div role="tablist" className="flex gap-2 border-b border-border">
-        <TabButton current={mode} value="setup" onSelect={setMode}>First-time setup</TabButton>
+        <TabButton current={mode} value="setup" onSelect={setMode}>{pinSet ? 'Re-setup' : 'First-time setup'}</TabButton>
         <TabButton current={mode} value="change" onSelect={setMode}>Change PIN</TabButton>
         <TabButton current={mode} value="devices" onSelect={setMode}>Trusted devices</TabButton>
       </div>
@@ -163,6 +210,9 @@ export function PinSettings() {
       {mode === 'change' ? (
         <section className="space-y-4 bg-card rounded-2xl p-6 shadow-sm">
           <h2 className="font-semibold">Change your PIN</h2>
+          {!pinSet ? (
+            <p className="text-sm text-amber-700">You don't have a PIN yet. Use the first-time setup tab.</p>
+          ) : null}
           <form
             onSubmit={(event) => {
               event.preventDefault()
@@ -188,7 +238,7 @@ export function PinSettings() {
             />
             <button
               type="submit"
-              disabled={change.isPending}
+              disabled={change.isPending || !pinSet}
               className="inline-flex min-h-11 items-center gap-2 px-4 rounded-xl bg-primary text-primary-foreground font-semibold disabled:opacity-60"
             >
               {change.isPending ? 'Updating…' : 'Update PIN'}

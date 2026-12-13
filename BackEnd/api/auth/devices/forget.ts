@@ -1,7 +1,6 @@
 import type { VercelResponse } from '@vercel/node'
 import { z } from 'zod'
 
-import { featureFlags } from '../../../src/config/FeatureFlags'
 import { withAuth, type RequestWithUser } from '../../../src/middleware/withAuth'
 import { deviceTrustService } from '../../../src/auth/DeviceTrustService'
 
@@ -12,10 +11,6 @@ const bodySchema = z.object({
 async function handler(req: RequestWithUser, res: VercelResponse): Promise<void> {
   if (req.method !== 'POST') {
     res.status(405).json({ success: false, message: 'Method not allowed' })
-    return
-  }
-  if (!featureFlags.adminPin) {
-    res.status(404).json({ success: false, message: 'Admin PIN login is disabled' })
     return
   }
 
@@ -29,7 +24,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
     res.status(401).json({ success: false, message: 'Unauthorized' })
     return
   }
-  const revoked = deviceTrustService.revoke(user.id, parsed.data.deviceId)
+  const revoked = await deviceTrustService.revoke(user.id, parsed.data.deviceId)
   if (!revoked) {
     res.status(404).json({ success: false, message: 'Device not found' })
     return

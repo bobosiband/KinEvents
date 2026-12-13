@@ -69,3 +69,19 @@ export async function listTrustedDevices(): Promise<TrustedDevice[]> {
 export async function forgetDevice(deviceId: string): Promise<void> {
   await apiClient.post('/api/auth/devices/forget', { deviceId })
 }
+
+export interface PinStatus {
+  pinSet: boolean
+  enforced: boolean
+  trustedDevices: number
+  lockedUntil: string | null
+}
+
+export async function getPinStatus(): Promise<PinStatus> {
+  const response = await apiClient.get('/api/auth/pin/status')
+  return unwrapResponse<PinStatus>(response)
+}
+
+export async function adminResetPin(userId: string): Promise<void> {
+  await apiClient.post('/api/admin/users/reset-pin', { userId })
+}

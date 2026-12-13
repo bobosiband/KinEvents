@@ -35,4 +35,6 @@ export const ENDPOINTS = {
   CHAT_MESSAGE_DELETE: (id: string) => `/api/chat/messages/${id}`,
   CONFIG_FLAGS: '/api/config/flags',
   ADMIN_EMAIL_LOGS: '/api/admin/email-logs',
+  ADMIN_RESET_PIN: '/api/admin/users/reset-pin',
+  AUTH_PIN_STATUS: '/api/auth/pin/status',
 } as const

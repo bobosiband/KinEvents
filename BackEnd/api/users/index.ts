@@ -4,14 +4,21 @@ import { authService } from '../../src/services/auth.service'
 import { withAuth, type RequestWithUser } from '../../src/middleware/withAuth'
 
 /**
- * Lists users or creates a new user record.
- * @param req Incoming request object with authenticated user.
- * @param res Vercel response object.
+ * Lists approved users. For admins/managers only, each row carries a
+ * `pinSet` boolean derived from `pinHash`. The hash itself is never
+ * sent to the client.
  */
 async function handler(req: RequestWithUser, res: VercelResponse) {
   if (req.method === 'GET') {
     const users = await authService.listApprovedUsers()
-    res.status(200).json({ success: true, data: users })
+    const canSeePinStatus = req.user?.role === 'admin' || req.user?.role === 'manager'
+    const shaped = users.map((user) => {
+      const { pinHash, ...rest } = user as typeof user & { pinHash?: string | null }
+      const base = rest as typeof user
+      if (!canSeePinStatus) return base
+      return { ...base, pinSet: Boolean(pinHash) }
+    })
+    res.status(200).json({ success: true, data: shaped })
   } else {
     res.status(405).json({ success: false, message: 'Method not allowed' })
   }

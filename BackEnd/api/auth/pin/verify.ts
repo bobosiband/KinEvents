@@ -71,7 +71,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return
   }
 
-  const { isNewDevice } = deviceTrustService.touchOrAdd(target.id, parsed.data.deviceFingerprint, parsed.data.deviceLabel)
+  const { isNewDevice } = await deviceTrustService.touchOrAdd(target.id, parsed.data.deviceFingerprint, parsed.data.deviceLabel)
   if (isNewDevice) {
     try {
       await emailService.sendTemplate(

@@ -1,4 +1,8 @@
-import { createHash, randomUUID } from 'crypto'
+import { createHash, createHmac, randomUUID } from 'crypto'
+
+import { MongoConnection } from '../db/MongoConnection'
+import { TrustedDeviceRepository, type ITrustedDeviceRow } from '../db/TrustedDeviceRepository'
+import { env } from '../config/env'
 
 export interface ITrustedDevice {
   readonly id: string
@@ -8,92 +12,140 @@ export interface ITrustedDevice {
   readonly firstSeenAt: string
   readonly lastSeenAt: string
   readonly expiresAt: string
-  readonly revokedAt?: string
-  readonly deletedAt?: string | null
+  readonly revokedAt?: string | null
 }
 
 /**
- * Tracks the admin/manager devices we've seen before. A device is a hash
- * of userAgent + extra entropy; first login on a new device sends an
- * alert email. A trusted device skips the PIN challenge for 30 days.
- *
- * Backed by an in-memory Map while featureFlags.useCollections is off;
- * swapped for a Mongo-backed repository when the flag flips.
+ * Tracks the admin/manager devices we've seen before, backed by the
+ * `trustedDevices` Mongo collection (TTL index on `expireAt`). The raw
+ * device fingerprint is never stored — we keep an HMAC keyed by
+ * JWT_SECRET so a DB leak can't match a stolen fingerprint to a user.
  */
 export class DeviceTrustService {
   private static readonly TrustWindowMs: number = 30 * 24 * 60 * 60 * 1000
-  private readonly byUser: Map<string, ITrustedDevice[]> = new Map()
+  private readonly repository: TrustedDeviceRepository
+
+  public constructor(repository?: TrustedDeviceRepository) {
+    this.repository = repository ?? new TrustedDeviceRepository(MongoConnection.get())
+  }
 
   public fingerprintFor(userAgent: string, salt: string): string {
     return createHash('sha256').update(`${userAgent}|${salt}`).digest('hex')
   }
 
-  public find(userId: string, fingerprint: string, now: Date = new Date()): ITrustedDevice | null {
-    const devices = this.byUser.get(userId) ?? []
-    const nowMs = now.getTime()
-    for (const device of devices) {
-      if (device.deletedAt || device.revokedAt) continue
-      if (device.deviceFingerprint !== fingerprint) continue
-      if (new Date(device.expiresAt).getTime() <= nowMs) continue
-      return device
-    }
-    return null
+  public async find(userId: string, fingerprint: string, now: Date = new Date()): Promise<ITrustedDevice | null> {
+    const fingerprintHash = this.hashFingerprint(fingerprint)
+    const row = await this.repository.findOne({
+      userId,
+      deviceFingerprintHash: fingerprintHash,
+      revokedAt: { $in: [null, undefined] },
+    } as unknown as Record<string, unknown> as never)
+    if (!row) return null
+    if (new Date(row.expiresAt).getTime() <= now.getTime()) return null
+    return DeviceTrustService.toDevice(row)
   }
 
-  public listFor(userId: string, now: Date = new Date()): readonly ITrustedDevice[] {
-    const devices = this.byUser.get(userId) ?? []
-    const nowMs = now.getTime()
-    return devices.filter(
-      (d) => !d.deletedAt && !d.revokedAt && new Date(d.expiresAt).getTime() > nowMs,
-    )
+  public async listFor(userId: string, now: Date = new Date()): Promise<readonly ITrustedDevice[]> {
+    const rows = await this.repository.findMany({
+      userId,
+      revokedAt: { $in: [null, undefined] },
+    } as unknown as Record<string, unknown> as never)
+    return rows
+      .filter((r) => new Date(r.expiresAt).getTime() > now.getTime())
+      .map(DeviceTrustService.toDevice)
   }
 
-  public touchOrAdd(userId: string, fingerprint: string, label: string, now: Date = new Date()): { readonly device: ITrustedDevice; readonly isNewDevice: boolean } {
-    const devices = this.byUser.get(userId) ?? []
-    const existing = devices.find((d) => d.deviceFingerprint === fingerprint && !d.deletedAt && !d.revokedAt)
-    const expiresAt = new Date(now.getTime() + DeviceTrustService.TrustWindowMs).toISOString()
+  public async touchOrAdd(
+    userId: string,
+    fingerprint: string,
+    label: string,
+    now: Date = new Date(),
+  ): Promise<{ readonly device: ITrustedDevice; readonly isNewDevice: boolean }> {
+    const fingerprintHash = this.hashFingerprint(fingerprint)
+    const expireAt = new Date(now.getTime() + DeviceTrustService.TrustWindowMs)
+    const expiresAtIso = expireAt.toISOString()
+    const existing = await this.repository.findOne({
+      userId,
+      deviceFingerprintHash: fingerprintHash,
+    } as unknown as Record<string, unknown> as never)
 
     if (existing) {
-      const updated: ITrustedDevice = {
-        ...existing,
-        lastSeenAt: now.toISOString(),
-        expiresAt,
-      }
-      this.replace(userId, existing.id, updated)
-      return { device: updated, isNewDevice: false }
+      await this.repository.updateOne(existing.id, {
+        $set: {
+          lastSeenAt: now.toISOString(),
+          expiresAt: expiresAtIso,
+          expireAt,
+          revokedAt: null,
+          updatedAt: now.toISOString(),
+          deletedAt: null,
+        },
+      } as never)
+      const wasActive = !existing.revokedAt && new Date(existing.expiresAt).getTime() > now.getTime()
+      const refreshed = { ...existing, lastSeenAt: now.toISOString(), expiresAt: expiresAtIso, revokedAt: null }
+      return { device: DeviceTrustService.toDevice(refreshed), isNewDevice: !wasActive }
     }
 
-    const device: ITrustedDevice = {
+    const row: ITrustedDeviceRow = {
       id: randomUUID(),
       userId,
-      deviceFingerprint: fingerprint,
+      deviceFingerprintHash: fingerprintHash,
       label,
       firstSeenAt: now.toISOString(),
       lastSeenAt: now.toISOString(),
-      expiresAt,
+      expiresAt: expiresAtIso,
+      expireAt,
+      revokedAt: null,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      deletedAt: null,
     }
-    this.byUser.set(userId, [...devices, device])
-    return { device, isNewDevice: true }
+    await this.repository.insertOne(row)
+    return { device: DeviceTrustService.toDevice(row), isNewDevice: true }
   }
 
-  public revoke(userId: string, deviceId: string, now: Date = new Date()): boolean {
-    const devices = this.byUser.get(userId) ?? []
-    const existing = devices.find((d) => d.id === deviceId)
-    if (!existing) return false
-    this.replace(userId, deviceId, { ...existing, revokedAt: now.toISOString() })
+  public async revoke(userId: string, deviceId: string, now: Date = new Date()): Promise<boolean> {
+    const row = await this.repository.findById(deviceId)
+    if (!row || row.userId !== userId) return false
+    await this.repository.updateOne(deviceId, {
+      $set: { revokedAt: now.toISOString(), updatedAt: now.toISOString() },
+    } as never)
     return true
   }
 
-  public clearForTesting(): void {
-    this.byUser.clear()
+  public async revokeAllFor(userId: string, now: Date = new Date()): Promise<number> {
+    const rows = await this.repository.findMany({
+      userId,
+      revokedAt: { $in: [null, undefined] },
+    } as unknown as Record<string, unknown> as never)
+    for (const row of rows) {
+      await this.repository.updateOne(row.id, {
+        $set: { revokedAt: now.toISOString(), updatedAt: now.toISOString() },
+      } as never)
+    }
+    return rows.length
   }
 
-  private replace(userId: string, deviceId: string, next: ITrustedDevice): void {
-    const devices = this.byUser.get(userId) ?? []
-    this.byUser.set(
-      userId,
-      devices.map((d) => (d.id === deviceId ? next : d)),
-    )
+  public async countActiveFor(userId: string, now: Date = new Date()): Promise<number> {
+    const list = await this.listFor(userId, now)
+    return list.length
+  }
+
+  private hashFingerprint(raw: string): string {
+    const salt = env.JWT_SECRET || 'kinevents-fingerprint-fallback'
+    return createHmac('sha256', salt).update(raw).digest('hex')
+  }
+
+  private static toDevice(row: ITrustedDeviceRow): ITrustedDevice {
+    return {
+      id: row.id,
+      userId: row.userId,
+      deviceFingerprint: row.deviceFingerprintHash,
+      label: row.label,
+      firstSeenAt: row.firstSeenAt,
+      lastSeenAt: row.lastSeenAt,
+      expiresAt: row.expiresAt,
+      revokedAt: row.revokedAt ?? null,
+    }
   }
 }
 
