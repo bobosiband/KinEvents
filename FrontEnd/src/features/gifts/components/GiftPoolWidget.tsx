@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import type { User } from '@/features/auth/types/auth.types'
 import { useClosePool, useConfirmReceived, useCreatePool, useGiftPool, useApproveContribution, useRejectContribution, useReopenPool } from '../hooks/useGifts'
+import type { MemberGiftPoolView } from '../types/gift.types'
 import { ContributeForm } from './ContributeForm'
 import { RecordPaymentForm } from './RecordPaymentForm'
 
@@ -75,6 +76,18 @@ export function GiftPoolWidget({
           Create Gift Pool
         </Button>
       </Card>
+    )
+  }
+
+  if (poolStatus.scope === 'member') {
+    return (
+      <MemberView
+        view={poolStatus}
+        eventId={eventId}
+        currentUser={currentUser}
+        allUsers={allUsers}
+        isBirthdayPerson={currentUser.id === birthdayUserId}
+      />
     )
   }
 
@@ -460,6 +473,133 @@ export function GiftPoolWidget({
             </Button>
           </div>
         </div>
+      </Modal>
+    </Card>
+  )
+}
+
+interface MemberViewProps {
+  view: MemberGiftPoolView
+  eventId: string
+  currentUser: User
+  allUsers: User[]
+  isBirthdayPerson: boolean
+}
+
+/**
+ * Member-facing gift pool view. No total, no progress, no contributor
+ * lists, no other people's contributions. Only shows the member's own
+ * contributions — plus any entry where they were covered by someone
+ * else, with the amount stripped and "Covered by {payer}" shown
+ * instead. The birthday person is treated as a member here so the
+ * surprise holds.
+ */
+function MemberView({ view, eventId, currentUser, allUsers, isBirthdayPerson }: MemberViewProps) {
+  const [contributing, setContributing] = useState(false)
+  const onContribute = () => setContributing(true)
+  const { pool, contributions, yourTotal } = view
+  const isConfirmed = Boolean(pool.receivedAt)
+  const usersById = new Map(allUsers.map(u => [u.id, u]))
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Gift className="h-5 w-5 text-primary" />
+          <h2 className="text-lg font-semibold">Gift Pool</h2>
+          <Badge tone={isConfirmed ? 'success' : pool.status === 'open' ? 'primary' : 'neutral'} pill>
+            {isConfirmed ? '✓ Received' : pool.status}
+          </Badge>
+          {pool.reopenedAt && pool.status === 'open' ? (
+            <Badge tone="primary" pill>Open for more contributions</Badge>
+          ) : null}
+        </div>
+      </div>
+
+      {isConfirmed ? (
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 space-y-1">
+          <div className="flex items-center gap-2 text-emerald-700">
+            <CheckCircle2 className="h-4 w-4" />
+            <span className="text-sm font-semibold">Gift received!</span>
+          </div>
+          {pool.giftDescription ? <p className="text-sm text-muted-foreground pl-6">{pool.giftDescription}</p> : null}
+        </div>
+      ) : null}
+
+      {!isBirthdayPerson ? (
+        <div className="rounded-xl bg-muted p-3 text-center">
+          <p className="text-lg font-bold">{pool.currency} {yourTotal.toFixed(2)}</p>
+          <p className="text-xs text-muted-foreground">Your contributions</p>
+        </div>
+      ) : (
+        <p className="text-xs text-center text-muted-foreground">
+          This is your gift pool 🎂 — family members are contributing for you!
+        </p>
+      )}
+
+      {contributions.length > 0 ? (
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Your contributions</h3>
+          {contributions.map(contribution => {
+            const isMine = contribution.paidBy === currentUser.id
+            if (!isMine && contribution.coveredByPayerId) {
+              const payer = usersById.get(contribution.coveredByPayerId)
+              return (
+                <div key={contribution.id} className="rounded-xl bg-muted p-3 text-sm">
+                  Covered by {payer?.name ?? 'another family member'}
+                </div>
+              )
+            }
+            return (
+              <div key={contribution.id} className="rounded-xl bg-muted p-3 text-sm space-y-1">
+                <div className="flex justify-between gap-2">
+                  <span className="font-medium">{currentUser.name}</span>
+                  <span className="font-bold text-primary">{pool.currency} {contribution.amount.toFixed(2)}</span>
+                </div>
+                {contribution.status === 'PENDING_VERIFICATION' ? (
+                  <Badge tone="secondary" pill>Pending Verification</Badge>
+                ) : contribution.status === 'REJECTED' ? (
+                  <Badge tone="danger" pill>Rejected</Badge>
+                ) : null}
+                {contribution.reference ? <p className="text-xs text-muted-foreground">Ref: {contribution.reference}</p> : null}
+                {contribution.note ? <p className="text-xs text-muted-foreground italic">{contribution.note}</p> : null}
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
+
+      {pool.status === 'open' && !isBirthdayPerson && !isConfirmed ? (
+        <Button
+          type="button"
+          onClick={onContribute}
+          icon={<Plus className="h-4 w-4" />}
+          fullWidth
+        >
+          {contributions.some(c => c.paidBy === currentUser.id) ? 'Add Another Contribution' : 'Record My Contribution'}
+        </Button>
+      ) : null}
+
+      <Modal title="Record Gift Contribution" open={contributing} onClose={() => setContributing(false)}>
+        <ContributeForm
+          pool={{
+            id: pool.id,
+            eventId: pool.eventId,
+            birthdayUserId: pool.birthdayUserId,
+            currency: pool.currency,
+            status: pool.status,
+            createdBy: '',
+            createdAt: '',
+            updatedAt: '',
+          }}
+          currentUser={currentUser}
+          allUsers={allUsers.filter(u => u.id !== pool.birthdayUserId)}
+          eventId={eventId}
+          onSuccess={() => {
+            setContributing(false)
+            toast.success('Contribution recorded!')
+          }}
+        />
       </Modal>
     </Card>
   )
