@@ -3,6 +3,8 @@ import jwt from 'jsonwebtoken'
 import { randomUUID } from 'crypto'
 
 import type { IUser } from '../src/interfaces/user.interface'
+import { WishesStore } from '../src/services/wishesStore'
+import { WishRepository, type IWishRow } from '../src/db/WishRepository'
 
 function makeRes() {
   const res: Partial<VercelResponse> & { statusCode: number; body: unknown } = {
@@ -38,6 +40,31 @@ function makeUser(): IUser {
   }
 }
 
+class InMemoryWishRepository extends WishRepository {
+  private readonly rows: Map<string, IWishRow> = new Map()
+  public constructor() { super(null as never) }
+  public async insertOne(entity: IWishRow): Promise<void> { this.rows.set(entity.id, { ...entity }) }
+  public async findById(id: string): Promise<IWishRow | null> { return this.rows.get(id) ?? null }
+  public async findOne(filter: Record<string, unknown>): Promise<IWishRow | null> {
+    for (const row of this.rows.values()) {
+      if (Object.entries(filter).every(([k, v]) => (row as unknown as Record<string, unknown>)[k] === v)) {
+        return row
+      }
+    }
+    return null
+  }
+  public async findMany(filter: Record<string, unknown>): Promise<readonly IWishRow[]> {
+    return [...this.rows.values()].filter((row) =>
+      Object.entries(filter).every(([k, v]) => (row as unknown as Record<string, unknown>)[k] === v),
+    )
+  }
+  public async updateOne(id: string, update: { $set?: Partial<IWishRow> }): Promise<void> {
+    const row = this.rows.get(id)
+    if (!row) return
+    this.rows.set(id, { ...row, ...(update.$set ?? {}) })
+  }
+}
+
 describe('Wishes wall', () => {
   const previous = process.env.FEATURE_WISHES_WALL
 
@@ -66,33 +93,27 @@ describe('Wishes wall', () => {
   })
 
   it('upserting a wish is idempotent per (recipient, year, author)', async () => {
-    process.env.FEATURE_WISHES_WALL = 'true'
-    jest.resetModules()
-    const { wishesStore } = await import('../src/services/wishesStore')
-    wishesStore.resetForTesting()
-
-    const first = wishesStore.upsertOwn({
+    const store = new WishesStore(new InMemoryWishRepository())
+    const first = await store.upsertOwn({
       recipientUserId: 'r1', eventId: 'e1', year: 2026,
       authorId: 'a1', authorName: 'A', message: 'Happy birthday',
     })
-    const second = wishesStore.upsertOwn({
+    const second = await store.upsertOwn({
       recipientUserId: 'r1', eventId: 'e1', year: 2026,
       authorId: 'a1', authorName: 'A', message: 'Updated wish',
     })
     expect(first.id).toBe(second.id)
     expect(second.message).toBe('Updated wish')
-    expect(wishesStore.listApprovedFor('e1')).toHaveLength(1)
+    expect((await store.listApprovedFor('e1')).length).toBe(1)
   })
 
   it('moderate(id, "hidden") drops the wish from approved listing', async () => {
-    jest.resetModules()
-    const { wishesStore } = await import('../src/services/wishesStore')
-    wishesStore.resetForTesting()
-    const wish = wishesStore.upsertOwn({
+    const store = new WishesStore(new InMemoryWishRepository())
+    const wish = await store.upsertOwn({
       recipientUserId: 'r1', eventId: 'e1', year: 2026,
       authorId: 'a1', authorName: 'A', message: 'hi',
     })
-    wishesStore.moderate(wish.id, 'hidden')
-    expect(wishesStore.listApprovedFor('e1')).toHaveLength(0)
+    await store.moderate(wish.id, 'hidden')
+    expect((await store.listApprovedFor('e1')).length).toBe(0)
   })
 })

@@ -1,5 +1,8 @@
 import { randomUUID } from 'crypto'
+
 import type { IWish, WishStatus } from '../interfaces/wish.interface'
+import { MongoConnection } from '../db/MongoConnection'
+import { WishRepository, type IWishRow } from '../db/WishRepository'
 
 export interface IUpsertWishInput {
   readonly recipientUserId: string
@@ -11,38 +14,53 @@ export interface IUpsertWishInput {
 }
 
 /**
- * In-memory wishes store used while featureFlags.useCollections is off.
- * Replaced by a MongoWishRepository when the flag flips.
+ * Service wrapper around the `wishes` Mongo collection via
+ * `WishRepository`. Keeps the historic method surface
+ * (`listApprovedFor`, `upsertOwn`, `moderate`) so the handlers don't
+ * need to change when flipping `wishesWall` on.
  *
  * Invariant: at most one wish per (recipientUserId, year, authorId) —
- * re-submitting edits the existing entry.
+ * re-submitting edits the existing entry (enforced by the compound
+ * unique index on the repository).
  */
-class WishesStore {
-  private readonly rows: IWish[] = []
+export class WishesStore {
+  private readonly repository: WishRepository
 
-  public listApprovedFor(eventId: string): readonly IWish[] {
-    return this.rows.filter((w) => w.eventId === eventId && w.status === 'approved' && !w.deletedAt)
+  public constructor(repository?: WishRepository) {
+    this.repository = repository ?? new WishRepository(MongoConnection.get())
   }
 
-  public findById(id: string): IWish | null {
-    return this.rows.find((w) => w.id === id) ?? null
-  }
-
-  public upsertOwn(input: IUpsertWishInput): IWish {
-    const existing = this.rows.find((w) =>
-      w.recipientUserId === input.recipientUserId
-      && w.year === input.year
-      && w.authorId === input.authorId
-      && !w.deletedAt,
+  public async listApprovedFor(eventId: string): Promise<readonly IWish[]> {
+    const rows = await this.repository.findMany(
+      { eventId, status: 'approved' } as never,
+      { sort: { createdAt: -1 } },
     )
+    return rows
+  }
+
+  public async findById(id: string): Promise<IWish | null> {
+    const row = await this.repository.findById(id, { includeDeleted: true })
+    return row ?? null
+  }
+
+  public async upsertOwn(input: IUpsertWishInput): Promise<IWish> {
+    const existing = await this.repository.findOne({
+      recipientUserId: input.recipientUserId,
+      year: input.year,
+      authorId: input.authorId,
+    } as never)
     const now = new Date().toISOString()
     if (existing) {
-      existing.message = input.message
-      existing.authorName = input.authorName
-      existing.updatedAt = now
-      return existing
+      await this.repository.updateOne(existing.id, {
+        $set: {
+          message: input.message,
+          authorName: input.authorName,
+          updatedAt: now,
+        },
+      } as never)
+      return { ...existing, message: input.message, authorName: input.authorName, updatedAt: now }
     }
-    const wish: IWish = {
+    const wish: IWishRow = {
       id: randomUUID(),
       recipientUserId: input.recipientUserId,
       eventId: input.eventId,
@@ -55,21 +73,18 @@ class WishesStore {
       updatedAt: now,
       deletedAt: null,
     }
-    this.rows.push(wish)
+    await this.repository.insertOne(wish)
     return wish
   }
 
-  public moderate(id: string, status: WishStatus): IWish | null {
-    const wish = this.findById(id)
-    if (!wish) return null
-    wish.status = status
-    wish.moderatedAt = new Date().toISOString()
-    wish.updatedAt = wish.moderatedAt
-    return wish
-  }
-
-  public resetForTesting(): void {
-    this.rows.splice(0, this.rows.length)
+  public async moderate(id: string, status: WishStatus): Promise<IWish | null> {
+    const row = await this.repository.findById(id, { includeDeleted: true })
+    if (!row) return null
+    const now = new Date().toISOString()
+    await this.repository.updateOne(id, {
+      $set: { status, moderatedAt: now, updatedAt: now },
+    } as never)
+    return { ...row, status, moderatedAt: now, updatedAt: now }
   }
 }
 

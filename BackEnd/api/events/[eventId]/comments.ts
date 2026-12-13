@@ -4,16 +4,15 @@ import type { VercelResponse } from '@vercel/node'
 
 import { featureFlags } from '../../../src/config/FeatureFlags'
 import { withAuth, type RequestWithUser } from '../../../src/middleware/withAuth'
-import type { IEventComment } from '../../../src/interfaces/eventComment.interface'
+import { MongoConnection } from '../../../src/db/MongoConnection'
+import { EventCommentRepository, type IEventCommentRow } from '../../../src/db/EventCommentRepository'
 
 const createCommentSchema = z.object({
   body: z.string().trim().min(1).max(2000),
   parentCommentId: z.string().uuid().optional(),
 })
 
-// In-memory store while the feature is off. When featureFlags.useCollections
-// is on, this is replaced with a MongoEventCommentRepository in a later PR.
-const comments: IEventComment[] = []
+const repository = new EventCommentRepository(MongoConnection.get())
 
 async function handler(req: RequestWithUser, res: VercelResponse): Promise<void> {
   if (!featureFlags.eventComments) {
@@ -31,8 +30,8 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
   }
 
   if (req.method === 'GET') {
-    const forEvent = comments.filter((c) => c.eventId === eventId && !c.deletedAt)
-    res.status(200).json({ success: true, data: forEvent })
+    const rows = await repository.findMany({ eventId } as never, { sort: { createdAt: -1 } })
+    res.status(200).json({ success: true, data: rows })
     return
   }
 
@@ -47,7 +46,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
       return
     }
     const now = new Date().toISOString()
-    const entry: IEventComment = {
+    const entry: IEventCommentRow = {
       id: randomUUID(),
       eventId,
       authorId: req.user.id,
@@ -57,7 +56,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
       updatedAt: now,
       deletedAt: null,
     }
-    comments.push(entry)
+    await repository.insertOne(entry)
     res.status(201).json({ success: true, data: entry })
     return
   }
@@ -66,4 +65,3 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
 }
 
 export default withAuth(handler)
-export const __commentsStoreForTesting: IEventComment[] = comments

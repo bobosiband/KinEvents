@@ -29,7 +29,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
     res.status(400).json({ success: false, message: 'Validation failed', details: parse.error.flatten() })
     return
   }
-  const entry = ledgerStore.post({
+  const entry = await ledgerStore.post({
     entryType: 'adjustment',
     amountCents: parse.data.amountCents,
     currency: parse.data.currency,

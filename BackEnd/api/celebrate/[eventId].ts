@@ -29,7 +29,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
     return
   }
 
-  const wishes = wishesStore.listApprovedFor(eventId)
+  const wishes = await wishesStore.listApprovedFor(eventId)
   res.status(200).json({ success: true, data: { event, wishes } })
 }
 
