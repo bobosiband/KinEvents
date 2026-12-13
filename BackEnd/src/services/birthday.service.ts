@@ -1,6 +1,8 @@
-import { randomUUID } from 'crypto'
-
-import { readData, persistData } from '../config/db'
+import { readData } from '../config/db'
+import { featureFlags } from '../config/FeatureFlags'
+import { MongoConnection } from '../db/MongoConnection'
+import { UserRepository } from '../db/UserRepository'
+import { EventRepository } from '../db/EventRepository'
 import { EVENT_TYPES } from '../constants/events'
 import type { IEvent } from '../interfaces/event.interface'
 import type { IUser } from '../interfaces/user.interface'
@@ -19,6 +21,13 @@ export interface BirthdayGenerationResult {
   skipped: number
 }
 
+export interface IBirthdayServiceOptions {
+  readonly clock?: FamilyClock
+  readonly userRepository?: UserRepository
+  readonly eventRepository?: EventRepository
+  readonly useCollectionsOverride?: boolean
+}
+
 function extractMonthDay(birthday: string): { month: string; day: string } | null {
   const parts = birthday.split('-')
   if (parts.length === 3) {
@@ -32,20 +41,61 @@ function extractMonthDay(birthday: string): { month: string; day: string } | nul
   return null
 }
 
+/**
+ * Seventh of ten data-split migrations. `BirthdayService` is a
+ * read-only service that composes `eventService.createEvent` +
+ * `notificationService.createNotification`, both of which are
+ * already repository-backed. The migration drops the direct
+ * `readData` dependency and reads users + existing events through
+ * repositories when `useCollections=true` — the legacy path stays
+ * as a fallback.
+ */
 export class BirthdayService {
-  public constructor(private readonly clock: FamilyClock = familyClock) {}
+  private readonly clock: FamilyClock
+  private readonly userRepository: UserRepository
+  private readonly eventRepository: EventRepository
+  private readonly useCollectionsOverride: boolean | undefined
 
-  async getUpcomingBirthdays(referenceDate: Date = this.clock.now(), limit = 10): Promise<BirthdayPreview[]> {
+  public constructor(options: IBirthdayServiceOptions = {}) {
+    const conn = MongoConnection.get
+    this.clock = options.clock ?? familyClock
+    this.userRepository = options.userRepository ?? new UserRepository(conn())
+    this.eventRepository = options.eventRepository ?? new EventRepository(conn())
+    this.useCollectionsOverride = options.useCollectionsOverride
+  }
+
+  private useCollections(): boolean {
+    return this.useCollectionsOverride ?? featureFlags.useCollections
+  }
+
+  private async listUsers(): Promise<readonly IUser[]> {
+    if (this.useCollections()) {
+      const rows = await this.userRepository.findMany({} as never)
+      return rows as readonly IUser[]
+    }
     const db = await readData()
+    return db.users
+  }
+
+  private async listEvents(): Promise<readonly IEvent[]> {
+    if (this.useCollections()) {
+      const rows = await this.eventRepository.findMany({} as never)
+      return rows as readonly IEvent[]
+    }
+    const db = await readData()
+    return db.events
+  }
+
+  public async getUpcomingBirthdays(referenceDate: Date = this.clock.now(), limit: number = 10): Promise<BirthdayPreview[]> {
+    const users = await this.listUsers()
     const todayIso = this.clock.toIsoDate(referenceDate)
     const currentYear = Number(todayIso.slice(0, 4))
 
-    return db.users
+    return users
       .filter((user) => Boolean(user.birthday))
       .map((user) => {
         const parts = extractMonthDay(user.birthday ?? '')
         if (!parts) return null
-
         let birthdayThisYear = `${currentYear}-${parts.month}-${parts.day}`
         if (birthdayThisYear < todayIso) {
           birthdayThisYear = `${currentYear + 1}-${parts.month}-${parts.day}`
@@ -57,21 +107,16 @@ export class BirthdayService {
       .slice(0, limit)
   }
 
-  /**
-   * Thin shared helper used by both the admin "Generate birthdays" button and
-   * the daily BirthdayEventJob. Only creates events whose date falls within
-   * the next `withinDays` from `referenceDate`, and spans the year boundary so
-   * a run on Dec 20 will catch a Jan 2 birthday.
-   */
-  async generateUpcomingBirthdayEvents(withinDays: number = 30, referenceDate: Date = this.clock.now()): Promise<BirthdayGenerationResult> {
+  public async generateUpcomingBirthdayEvents(
+    withinDays: number = 30,
+    referenceDate: Date = this.clock.now(),
+  ): Promise<BirthdayGenerationResult> {
     const todayIso = this.clock.toIsoDate(referenceDate)
     const currentYear = Number(todayIso.slice(0, 4))
     const thisYear = await this.generateBirthdayEvents(currentYear, referenceDate, withinDays)
     const horizonDate = new Date(new Date(`${todayIso}T00:00:00Z`).getTime() + withinDays * 24 * 60 * 60 * 1000)
     const horizonYear = Number(this.clock.toIsoDate(horizonDate).slice(0, 4))
-    if (horizonYear === currentYear) {
-      return thisYear
-    }
+    if (horizonYear === currentYear) return thisYear
     const nextYear = await this.generateBirthdayEvents(horizonYear, referenceDate, withinDays)
     return {
       events: [...thisYear.events, ...nextYear.events],
@@ -79,15 +124,20 @@ export class BirthdayService {
     }
   }
 
-  async generateBirthdayEvents(year?: number, referenceDate: Date = this.clock.now(), withinDays?: number): Promise<BirthdayGenerationResult> {
-    const db = await readData()
+  public async generateBirthdayEvents(
+    year?: number,
+    referenceDate: Date = this.clock.now(),
+    withinDays?: number,
+  ): Promise<BirthdayGenerationResult> {
+    const users = await this.listUsers()
+    const existingEvents = await this.listEvents()
     const todayIso = this.clock.toIsoDate(referenceDate)
     const resolvedYear = year ?? Number(todayIso.slice(0, 4))
     const targetYear = String(resolvedYear)
     const created: IEvent[] = []
     let skipped = 0
 
-    for (const user of db.users) {
+    for (const user of users) {
       if (!user.birthday) continue
       const parts = extractMonthDay(user.birthday)
       if (!parts) continue
@@ -108,8 +158,8 @@ export class BirthdayService {
         }
       }
 
-      const duplicateExists = db.events.some(
-        (event) => event.type === EVENT_TYPES.BIRTHDAY && event.title === title && event.date.startsWith(targetYear)
+      const duplicateExists = existingEvents.some(
+        (event) => event.type === EVENT_TYPES.BIRTHDAY && event.title === title && event.date.startsWith(targetYear),
       )
 
       if (duplicateExists) {
@@ -117,6 +167,8 @@ export class BirthdayService {
         continue
       }
 
+      // `eventService.createEvent` handles its own writes (v2 primary +
+      // legacy reverse-mirror); no extra `persistData()` needed here.
       const createdEvent = await eventService.createEvent({
         title,
         description: `Birthday celebration for ${user.name}`,
@@ -129,20 +181,19 @@ export class BirthdayService {
       created.push(createdEvent)
     }
 
-    if (created.length > 0) {
-      await persistData()
-    }
     return { events: created, skipped }
   }
 
-  async generateBirthdayReminders(daysAhead: number = 7, referenceDate: Date = this.clock.now()): Promise<INotification[]> {
-    const db = await readData()
+  public async generateBirthdayReminders(
+    daysAhead: number = 7,
+    referenceDate: Date = this.clock.now(),
+  ): Promise<INotification[]> {
+    const users = await this.listUsers()
     const created: INotification[] = []
     const todayIso = this.clock.toIsoDate(referenceDate)
     const currentYear = Number(todayIso.slice(0, 4))
 
-    const usersWithBirthdays = db.users.filter((user) => Boolean(user.birthday))
-    const allUsers = db.users
+    const usersWithBirthdays = users.filter((user) => Boolean(user.birthday))
 
     for (const user of usersWithBirthdays) {
       const parts = extractMonthDay(user.birthday ?? '')
@@ -153,8 +204,8 @@ export class BirthdayService {
 
       if (daysUntilBirthday >= 0 && daysUntilBirthday <= daysAhead) {
         try {
-          const otherApprovedUsers = allUsers.filter(
-            (u) => u.id !== user.id && u.accessStatus === 'approved'
+          const otherApprovedUsers = users.filter(
+            (u) => u.id !== user.id && u.accessStatus === 'approved',
           )
           const sharedPayload = {
             name: user.name,
@@ -163,8 +214,6 @@ export class BirthdayService {
           }
 
           if (daysUntilBirthday === 0) {
-            // The celebrant gets a direct wish; everyone else gets the "today
-            // is X's birthday" alert so they can reach out.
             if (user.accessStatus === 'approved') {
               const wish = await notificationService.createNotification({
                 type: 'birthday_wish',
@@ -202,4 +251,4 @@ export class BirthdayService {
   }
 }
 
-export const birthdayService = new BirthdayService()
+export const birthdayService: BirthdayService = new BirthdayService()
