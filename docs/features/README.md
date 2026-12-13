@@ -31,3 +31,4 @@ The verdict recommendations assume the Phase 1 extracted `EmailService` is the m
 | 17 | [TriviaAndQuizzes.md](./TriviaAndQuizzes.md) |
 | 18 | [SmallerFeatures.md](./SmallerFeatures.md) |
 | 19 | [MobileApp.md](./MobileApp.md) |
+| 20 | [WishlyBirthdayCards.md](./WishlyBirthdayCards.md) |
