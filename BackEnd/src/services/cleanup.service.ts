@@ -1,5 +1,27 @@
 import { readData, persistData } from '../config/db'
+import { featureFlags } from '../config/FeatureFlags'
+import { MongoConnection } from '../db/MongoConnection'
+import { NotificationRepository } from '../db/NotificationRepository'
 
+export interface ICleanupServiceOptions {
+  readonly notificationRepository?: NotificationRepository
+  readonly useCollectionsOverride?: boolean
+}
+
+/**
+ * Nightly cleanup sweeps. Ninth of ten data-split migrations.
+ *
+ * - `deleteOldReadNotifications`: when `useCollections=true`, soft-deletes
+ *   stale read rows one at a time in the v2 `notifications` collection
+ *   (targeted `$set` per row) — never a whole-document rewrite. Legacy
+ *   mirror still drops the rows from the shared array so rollback stays
+ *   a one-line flag flip.
+ * - `deleteOldEmailLogs`, `deleteOldAccessRequestHistory`,
+ *   `deleteOldAuditLogs` keep the legacy path — those arrays don't yet
+ *   have v2 collections and aren't part of the data-split plan.
+ * - `deleteOldEvents` / `deleteOldMessages` remain no-ops (history is
+ *   kept forever).
+ */
 export class CleanupService {
   private static readonly ReadNotificationRetentionDays: number = 30
   private static readonly AccessRequestHistoryRetentionDays: number = 30
@@ -7,13 +29,36 @@ export class CleanupService {
   private static readonly AuditLogRetentionDays: number = 30
   private static readonly LoginSuccessRetentionDays: number = 7
 
-  /**
-   * Deletes only READ notifications older than 30 days. Unread notifications
-   * stay forever regardless of age so a quiet account never loses its backlog.
-   */
-  async deleteOldReadNotifications(): Promise<number> {
-    const db = await readData()
+  private readonly notificationRepository: NotificationRepository
+  private readonly useCollectionsOverride: boolean | undefined
+
+  public constructor(options: ICleanupServiceOptions = {}) {
+    this.notificationRepository = options.notificationRepository ?? new NotificationRepository(MongoConnection.get())
+    this.useCollectionsOverride = options.useCollectionsOverride
+  }
+
+  private useCollections(): boolean {
+    return this.useCollectionsOverride ?? featureFlags.useCollections
+  }
+
+  public async deleteOldReadNotifications(): Promise<number> {
     const cutoff = new Date(Date.now() - CleanupService.ReadNotificationRetentionDays * 24 * 60 * 60 * 1000).toISOString()
+
+    if (this.useCollections()) {
+      const rows = await this.notificationRepository.findMany({} as never)
+      let deleted = 0
+      for (const row of rows) {
+        const isRead = Array.isArray(row.readBy) && row.readBy.length > 0
+        if (!isRead) continue
+        if (row.createdAt > cutoff) continue
+        await this.notificationRepository.softDelete(row.id)
+        deleted += 1
+      }
+      if (deleted > 0) await this.mirrorDeletedFromLegacy(cutoff)
+      return deleted
+    }
+
+    const db = await readData()
     const before = db.notifications.length
     const previousNotifications = [...db.notifications]
 
@@ -36,29 +81,15 @@ export class CleanupService {
     return deleted
   }
 
-  /**
-   * Past events are kept forever — they're history, not noise. This method
-   * stays so the admin cleanup button and existing callers keep working, but
-   * it never deletes anything.
-   */
-  async deleteOldEvents(): Promise<number> {
+  public async deleteOldEvents(): Promise<number> {
     return 0
   }
 
-  /**
-   * Chat messages are history and are never auto-deleted. Kept as a no-op
-   * so the admin cleanup button keeps working.
-   */
-  async deleteOldMessages(): Promise<number> {
+  public async deleteOldMessages(): Promise<number> {
     return 0
   }
 
-  /**
-   * Deletes legacy Mongo email logs older than 30 days. New email logs live
-   * in the EmailService DynamoDB table with its own TTL, so this method only
-   * drains the old Mongo rows during the migration window.
-   */
-  async deleteOldEmailLogs(): Promise<number> {
+  public async deleteOldEmailLogs(): Promise<number> {
     const db = await readData()
     const cutoff = new Date(Date.now() - CleanupService.EmailLogRetentionDays * 24 * 60 * 60 * 1000).toISOString()
     const before = db.emailLogs.length
@@ -79,7 +110,7 @@ export class CleanupService {
     return deleted
   }
 
-  async deleteOldAccessRequestHistory(): Promise<number> {
+  public async deleteOldAccessRequestHistory(): Promise<number> {
     const db = await readData()
     const cutoff = new Date(Date.now() - CleanupService.AccessRequestHistoryRetentionDays * 24 * 60 * 60 * 1000).toISOString()
     const before = db.accessRequestHistory.length
@@ -103,14 +134,7 @@ export class CleanupService {
     return deleted
   }
 
-  /**
-   * Nightly sweep over `auditLogs`: drops any `login.success` entry older
-   * than 7 days (those are never read — rate limiting only looks at failures
-   * and blocked) and trims everything else past the retention window. Belt
-   * and suspenders against the 2026-11-20 incident where 1559 login.success
-   * entries bloated the datastore and slowed every read to 5s+.
-   */
-  async deleteOldAuditLogs(): Promise<number> {
+  public async deleteOldAuditLogs(): Promise<number> {
     const db = await readData()
     const auditLogs = (db.auditLogs ?? []) as { readonly action?: string; readonly timestamp?: string }[]
     const now = Date.now()
@@ -138,6 +162,20 @@ export class CleanupService {
     }
     return deleted
   }
+
+  private async mirrorDeletedFromLegacy(cutoff: string): Promise<void> {
+    try {
+      const db = await readData()
+      db.notifications = db.notifications.filter((n) => {
+        const isRead = Array.isArray(n.readBy) && n.readBy.length > 0
+        if (!isRead) return true
+        return n.createdAt > cutoff
+      })
+      await persistData()
+    } catch (error) {
+      console.error('[CleanupService] Mirror of notification cleanup failed:', error)
+    }
+  }
 }
 
-export const cleanupService = new CleanupService()
+export const cleanupService: CleanupService = new CleanupService()
