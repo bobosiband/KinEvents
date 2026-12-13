@@ -24,7 +24,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
   }
 
   if (req.method === 'GET') {
-    res.status(200).json({ success: true, data: sharedListsStore.listsForEvent(eventId) })
+    res.status(200).json({ success: true, data: await sharedListsStore.listsForEvent(eventId) })
     return
   }
   if (req.method === 'POST') {
@@ -34,7 +34,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
       res.status(400).json({ success: false, message: 'Validation failed', details: parse.error.flatten() })
       return
     }
-    const list = sharedListsStore.createList({
+    const list = await sharedListsStore.createList({
       eventId,
       title: parse.data.title,
       createdBy: req.user!.id,

@@ -44,7 +44,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
   const recipientUserId = event.birthdayUserId ?? event.createdBy
   const year = new Date(event.date).getUTCFullYear()
 
-  const wish = wishesStore.upsertOwn({
+  const wish = await wishesStore.upsertOwn({
     recipientUserId,
     eventId,
     year,

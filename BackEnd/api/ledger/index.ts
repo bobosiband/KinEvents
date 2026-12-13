@@ -20,7 +20,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
 
   // Members only see their own entries; managers and admins see all.
   const canSeeAll = req.user.role === 'admin' || req.user.role === 'manager'
-  const entries = canSeeAll ? ledgerStore.listAll() : ledgerStore.listForUser(req.user.id)
+  const entries = canSeeAll ? await ledgerStore.listAll() : await ledgerStore.listForUser(req.user.id)
   res.status(200).json({ success: true, data: entries })
 }
 

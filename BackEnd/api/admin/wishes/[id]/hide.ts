@@ -23,7 +23,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
     res.status(400).json({ success: false, message: 'Missing wish id' })
     return
   }
-  const wish = wishesStore.moderate(id, 'hidden')
+  const wish = await wishesStore.moderate(id, 'hidden')
   if (!wish) {
     res.status(404).json({ success: false, message: 'Wish not found' })
     return

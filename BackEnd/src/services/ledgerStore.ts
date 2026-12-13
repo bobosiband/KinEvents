@@ -1,5 +1,8 @@
 import { randomUUID } from 'crypto'
+
 import type { ILedgerEntry, LedgerEntryType } from '../interfaces/ledger.interface'
+import { MongoConnection } from '../db/MongoConnection'
+import { LedgerRepository, type ILedgerEntryRow } from '../db/LedgerRepository'
 
 export interface IPostEntryInput {
   readonly entryType: LedgerEntryType
@@ -16,19 +19,20 @@ export interface IPostEntryInput {
 }
 
 /**
- * Append-only ledger. The invariant is: once posted, an entry is never
- * updated or removed. Corrections are new entries with reversesEntryId
- * pointing at the original.
- *
- * Mongo repository backing lands with useCollections — the shape is the
- * same, the storage switches.
+ * Append-only ledger service backed by the `ledgerEntries` Mongo
+ * collection. Corrections post a new row whose `reversesEntryId`
+ * points at the original — nothing is ever updated or deleted.
  */
-class LedgerStore {
-  private readonly entries: ILedgerEntry[] = []
+export class LedgerStore {
+  private readonly repository: LedgerRepository
 
-  public post(input: IPostEntryInput): ILedgerEntry {
+  public constructor(repository?: LedgerRepository) {
+    this.repository = repository ?? new LedgerRepository(MongoConnection.get())
+  }
+
+  public async post(input: IPostEntryInput): Promise<ILedgerEntry> {
     const now = new Date().toISOString()
-    const entry: ILedgerEntry = {
+    const entry: ILedgerEntryRow = {
       id: randomUUID(),
       entryType: input.entryType,
       sourceId: input.sourceId,
@@ -43,21 +47,20 @@ class LedgerStore {
       postedBy: input.postedBy,
       reversesEntryId: input.reversesEntryId,
       createdAt: now,
+      deletedAt: null,
     }
-    this.entries.push(entry)
+    await this.repository.insertOne(entry)
     return entry
   }
 
-  public listForUser(userId: string): readonly ILedgerEntry[] {
-    return this.entries.filter((e) => e.payerId === userId || e.payeeId === userId)
+  public async listForUser(userId: string): Promise<readonly ILedgerEntry[]> {
+    return this.repository.findMany({ $or: [{ payerId: userId }, { payeeId: userId }] } as never, {
+      sort: { postedAt: -1 },
+    })
   }
 
-  public listAll(): readonly ILedgerEntry[] {
-    return [...this.entries]
-  }
-
-  public resetForTesting(): void {
-    this.entries.splice(0, this.entries.length)
+  public async listAll(): Promise<readonly ILedgerEntry[]> {
+    return this.repository.findMany({} as never, { sort: { postedAt: -1 } })
   }
 }
 

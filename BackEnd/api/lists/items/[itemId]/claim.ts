@@ -21,7 +21,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
   }
 
   if (req.method === 'POST') {
-    const item = sharedListsStore.claim(itemId, req.user.id)
+    const item = await sharedListsStore.claim(itemId, req.user.id)
     if (!item) {
       res.status(409).json({ success: false, message: 'Item not found or already claimed' })
       return
@@ -30,7 +30,7 @@ async function handler(req: RequestWithUser, res: VercelResponse): Promise<void>
     return
   }
   if (req.method === 'DELETE') {
-    const item = sharedListsStore.release(itemId, req.user.id)
+    const item = await sharedListsStore.release(itemId, req.user.id)
     if (!item) {
       res.status(409).json({ success: false, message: 'Item not found or not claimed by you' })
       return
