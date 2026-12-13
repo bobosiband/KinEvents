@@ -7,6 +7,7 @@ import type {
   GiftPool,
   GiftPoolStatus,
   RecordContributionPayload,
+  ReopenPoolPayload,
 } from '../types/gift.types'
 
 export function getPoolByEvent(eventId: string): Promise<GiftPoolStatus | null> {
@@ -40,6 +41,10 @@ export function rejectContribution(poolId: string, contributionId: string, reaso
 
 export function closePool(poolId: string): Promise<GiftPool> {
   return patchData<GiftPool, Record<string, never>>(ENDPOINTS.GIFT_POOL_CLOSE(poolId), {})
+}
+
+export function reopenPool(poolId: string, payload: ReopenPoolPayload = {}): Promise<GiftPool> {
+  return postData<GiftPool, ReopenPoolPayload>(ENDPOINTS.GIFT_POOL_REOPEN(poolId), payload)
 }
 
 export function confirmReceived(poolId: string, payload: ConfirmReceivedPayload): Promise<GiftPool> {

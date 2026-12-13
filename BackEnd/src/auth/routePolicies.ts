@@ -37,6 +37,7 @@ export const ROUTE_POLICIES: Readonly<Record<string, IRouteRequirement>> = {
   '/api/auth/pin/change': { policy: ADMIN_OR_MANAGER },
   '/api/auth/devices': { policy: ADMIN_OR_MANAGER },
   '/api/auth/devices/forget': { policy: ADMIN_OR_MANAGER },
+  '/api/auth/pin/status': { policy: ADMIN_OR_MANAGER, notes: 'Own PIN status + trusted-device count' },
   // Users
   '/api/users': { policy: ANY_APPROVED, notes: 'Any approved user can list; mutations role-gated per method inside' },
   '/api/users/promote': { policy: ADMIN_ONLY },
@@ -58,6 +59,7 @@ export const ROUTE_POLICIES: Readonly<Record<string, IRouteRequirement>> = {
   // Gift pools
   '/api/gift-pools/by-event/:eventId': { policy: ANY_APPROVED, notes: 'Any approved user can view an event pool' },
   '/api/gift-pools/:id/confirm-received': { policy: ADMIN_OR_MANAGER },
+  '/api/gift-pools/:id/reopen': { policy: ADMIN_OR_MANAGER, notes: 'Reopen a closed pool; preserves confirmed gift state' },
   '/api/gift-pools/:id/pending-contributions': { policy: ADMIN_OR_MANAGER },
   '/api/gift-pools/:id/approve-contribution': { policy: ADMIN_OR_MANAGER },
   '/api/gift-pools/:id/reject-contribution': { policy: ADMIN_OR_MANAGER },
@@ -77,6 +79,7 @@ export const ROUTE_POLICIES: Readonly<Record<string, IRouteRequirement>> = {
   '/api/admin/cleanup': { policy: ADMIN_ONLY },
   '/api/admin/email-logs': { policy: ADMIN_ONLY },
   '/api/admin/invalid-phones': { policy: ADMIN_ONLY },
+  '/api/admin/users/reset-pin': { policy: ADMIN_ONLY, notes: 'Admin resets another admin/manager PIN + revokes trusted devices' },
   // System
   '/api/debug/db': { policy: ADMIN_ONLY },
   '/api/config/flags': { policy: PublicRoute, notes: 'Non-sensitive flag snapshot' },

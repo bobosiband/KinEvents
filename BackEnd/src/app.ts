@@ -63,6 +63,9 @@ import giftPoolPendingContributionsHandler from '../api/gift-pools/[id]/pending-
 import giftPoolApproveContributionHandler from '../api/gift-pools/[id]/approve-contribution'
 import giftPoolRejectContributionHandler from '../api/gift-pools/[id]/reject-contribution'
 import giftPoolRecordContributionHandler from '../api/gift-pools/[id]/record-contribution'
+import giftPoolReopenHandler from '../api/gift-pools/[id]/reopen'
+import adminResetPinHandler from '../api/admin/users/reset-pin'
+import pinStatusHandler from '../api/auth/pin/status'
 
 type VercelHandler = (req: VercelRequest, res: VercelResponse) => void | Promise<void>
 
@@ -75,6 +78,8 @@ export const routes = [
   { method: 'all', path: '/api/auth/pin/setup/request', handler: pinSetupRequestHandler },
   { method: 'all', path: '/api/auth/pin/setup/confirm', handler: pinSetupConfirmHandler },
   { method: 'all', path: '/api/auth/pin/change', handler: pinChangeHandler },
+  { method: 'all', path: '/api/auth/pin/status', handler: pinStatusHandler },
+  { method: 'all', path: '/api/admin/users/reset-pin', handler: adminResetPinHandler },
   { method: 'all', path: '/api/auth/devices', handler: devicesListHandler },
   { method: 'all', path: '/api/auth/devices/forget', handler: devicesForgetHandler },
   { method: 'all', path: '/api/users', handler: usersHandler },
@@ -94,6 +99,7 @@ export const routes = [
   // Gift Pools — specific paths MUST come before /:id to avoid Express shadowing them
   { method: 'all', path: '/api/gift-pools/by-event/:eventId', handler: giftPoolByEventHandler },
   { method: 'all', path: '/api/gift-pools/:id/confirm-received', handler: giftPoolConfirmReceivedHandler },
+  { method: 'all', path: '/api/gift-pools/:id/reopen', handler: giftPoolReopenHandler },
   { method: 'all', path: '/api/gift-pools/:id/pending-contributions', handler: giftPoolPendingContributionsHandler },
   { method: 'all', path: '/api/gift-pools/:id/approve-contribution', handler: giftPoolApproveContributionHandler },
   { method: 'all', path: '/api/gift-pools/:id/reject-contribution', handler: giftPoolRejectContributionHandler },

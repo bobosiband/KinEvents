@@ -11,6 +11,11 @@ export interface IGiftPool {
   receivedAt?: string
   confirmedBy?: string
   giftDescription?: string
+  closedAt?: string
+  closedBy?: string
+  reopenedAt?: string
+  reopenedBy?: string
+  reopenReason?: string
 }
 
 export interface IGiftContribution {
