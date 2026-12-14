@@ -26,6 +26,7 @@ export interface IFeatureFlags {
   readonly sharedLists: boolean
   readonly paymentsLedger: boolean
   readonly wishlists: boolean
+  readonly polls: boolean
 }
 
 export class FeatureFlags implements IFeatureFlags {
@@ -38,6 +39,7 @@ export class FeatureFlags implements IFeatureFlags {
   public readonly sharedLists: boolean
   public readonly paymentsLedger: boolean
   public readonly wishlists: boolean
+  public readonly polls: boolean
 
   private constructor(source: NodeJS.ProcessEnv) {
     this.useCollections = readBoolean(source.FEATURE_USE_COLLECTIONS)
@@ -49,6 +51,7 @@ export class FeatureFlags implements IFeatureFlags {
     this.sharedLists = readBoolean(source.FEATURE_SHARED_LISTS)
     this.paymentsLedger = readBoolean(source.FEATURE_PAYMENTS_LEDGER)
     this.wishlists = readBoolean(source.FEATURE_WISHLISTS)
+    this.polls = readBoolean(source.FEATURE_POLLS)
   }
 
   public static fromEnv(source: NodeJS.ProcessEnv = process.env): FeatureFlags {
@@ -66,6 +69,7 @@ export class FeatureFlags implements IFeatureFlags {
       sharedLists: this.sharedLists,
       paymentsLedger: this.paymentsLedger,
       wishlists: this.wishlists,
+      polls: this.polls,
     }
   }
 }

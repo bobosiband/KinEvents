@@ -106,6 +106,11 @@ export const ROUTE_POLICIES: Readonly<Record<string, IRouteRequirement>> = {
   // Birthday wishlists (flag-gated)
   '/api/events/:eventId/wishlist': { policy: ANY_APPROVED, notes: 'GET any approved; POST by birthday person or admin inside handler' },
   '/api/wishlist/:id': { policy: ANY_APPROVED, notes: 'PATCH/DELETE owner or admin inside handler; hide-flag admin only' },
+  // Family polls (flag-gated)
+  '/api/polls': { policy: ANY_APPROVED, notes: 'GET open polls; POST creates a poll — any approved member' },
+  '/api/polls/:id': { policy: ANY_APPROVED, notes: 'GET any approved; DELETE admin-only inside handler' },
+  '/api/polls/:id/vote': { policy: ANY_APPROVED, notes: 'Any approved member can vote; one vote each, changeable until close' },
+  '/api/polls/:id/close': { policy: ANY_APPROVED, notes: 'Creator or admin inside handler' },
 }
 
 export function policyFor(path: string): IRouteRequirement | null {

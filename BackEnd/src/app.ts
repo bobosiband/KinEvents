@@ -53,6 +53,10 @@ import ledgerListHandler from '../api/ledger/index'
 import ledgerAdjustHandler from '../api/ledger/adjust'
 import wishlistForEventHandler from '../api/events/[eventId]/wishlist'
 import wishlistByIdHandler from '../api/wishlist/[id]'
+import pollsHandler from '../api/polls/index'
+import pollByIdHandler from '../api/polls/[id]'
+import pollVoteHandler from '../api/polls/[id]/vote'
+import pollCloseHandler from '../api/polls/[id]/close'
 import chatMessagesHandler from '../api/chat/messages/index'
 import chatMessagesReadHandler from '../api/chat/messages/read'
 import chatMessageByIdHandler from '../api/chat/messages/[id]'
@@ -142,6 +146,10 @@ export const routes = [
   { method: 'all', path: '/api/ledger', handler: ledgerListHandler },
   { method: 'all', path: '/api/events/:eventId/wishlist', handler: wishlistForEventHandler },
   { method: 'all', path: '/api/wishlist/:id', handler: wishlistByIdHandler },
+  { method: 'all', path: '/api/polls', handler: pollsHandler },
+  { method: 'all', path: '/api/polls/:id/vote', handler: pollVoteHandler },
+  { method: 'all', path: '/api/polls/:id/close', handler: pollCloseHandler },
+  { method: 'all', path: '/api/polls/:id', handler: pollByIdHandler },
 ] as const
 
 function toVercelHandler(handler: VercelHandler) {
