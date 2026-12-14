@@ -9,6 +9,7 @@ const contributeSchema = z.object({
   paymentMethod: z.enum(['bank_transfer', 'cash', 'paypal', 'other']).optional(),
   reference: z.string().max(100).optional(),
   note: z.string().max(300).optional(),
+  wishlistItemId: z.string().uuid().optional(),
 })
 
 async function handler(req: RequestWithUser, res: VercelResponse) {

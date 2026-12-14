@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Textarea } from '@/components/ui/Textarea'
 import { useContribute } from '../hooks/useGifts'
+import { useWishlist } from '@/features/wishlists/hooks/useWishlist'
 import type { GiftPool } from '../types/gift.types'
 import type { User } from '@/features/auth/types/auth.types'
 
@@ -19,11 +20,13 @@ interface ContributeFormProps {
 
 export function ContributeForm({ pool, currentUser, allUsers, eventId, onSuccess }: ContributeFormProps) {
   const contribution = useContribute(pool.id, eventId)
+  const wishlist = useWishlist(eventId)
   const [amount, setAmount] = useState('')
   const [selectedOnBehalf, setSelectedOnBehalf] = useState<string[]>([])
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer')
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
+  const [wishlistItemId, setWishlistItemId] = useState('')
   const [error, setError] = useState('')
 
   const others = allUsers.filter(user => user.id !== currentUser.id)
@@ -52,6 +55,7 @@ export function ContributeForm({ pool, currentUser, allUsers, eventId, onSuccess
         paymentMethod: paymentMethod as 'bank_transfer' | 'cash' | 'paypal' | 'other',
         reference: reference.trim() || undefined,
         note: note.trim() || undefined,
+        wishlistItemId: wishlistItemId || undefined,
       },
       {
         onSuccess,
@@ -131,6 +135,29 @@ export function ContributeForm({ pool, currentUser, allUsers, eventId, onSuccess
         hint="Bank ref or transaction ID"
         fullWidth
       />
+
+      {wishlist.data && wishlist.data.length > 0 ? (
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">Towards (optional)</span>
+          <select
+            value={wishlistItemId}
+            onChange={(event) => setWishlistItemId(event.target.value)}
+            className="w-full min-h-11 rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            data-testid="wishlist-towards-picker"
+          >
+            <option value="">No specific item</option>
+            {wishlist.data.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+                {item.priceHint ? ` — ${item.priceHint}` : ''}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-muted-foreground">
+            The birthday person never sees who contributed towards which item.
+          </span>
+        </label>
+      ) : null}
 
       <Textarea
         label="Note (optional)"

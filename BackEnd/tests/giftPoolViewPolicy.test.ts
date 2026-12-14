@@ -170,4 +170,75 @@ describe('GiftPoolViewPolicy', () => {
     expect(GiftPoolViewPolicy.canReopen('manager')).toBe(true)
     expect(GiftPoolViewPolicy.canReopen('member')).toBe(false)
   })
+
+  it('members see their own wishlistItemId picks (the payer always sees their choice)', () => {
+    const pool = makePool()
+    const payer = randomUUID()
+    const wishlistItemId = randomUUID()
+    const contribution = makeContribution(pool.id, {
+      paidBy: payer, onBehalfOf: [payer], amount: 50, wishlistItemId,
+    })
+    const view = GiftPoolViewPolicy.view({
+      pool,
+      contributions: [contribution],
+      contributorIds: [payer],
+      nonContributors: [],
+      totalRaised: 50,
+      viewer: viewerUser('member', payer),
+    })
+    expect(view.scope).toBe('member')
+    if (view.scope === 'member') {
+      expect(view.contributions[0].wishlistItemId).toBe(wishlistItemId)
+    }
+  })
+
+  it('covered members do NOT see which wishlist item the payer picked', () => {
+    const pool = makePool()
+    const payer = randomUUID()
+    const covered = randomUUID()
+    const wishlistItemId = randomUUID()
+    const contribution = makeContribution(pool.id, {
+      paidBy: payer, onBehalfOf: [payer, covered], amount: 80, wishlistItemId,
+    })
+    const view = GiftPoolViewPolicy.view({
+      pool,
+      contributions: [contribution],
+      contributorIds: [payer, covered],
+      nonContributors: [],
+      totalRaised: 80,
+      viewer: viewerUser('member', covered),
+    })
+    expect(view.scope).toBe('member')
+    if (view.scope === 'member') {
+      expect(view.contributions).toHaveLength(1)
+      expect(view.contributions[0].wishlistItemId).toBeUndefined()
+      expect(view.contributions[0].amount).toBe(0)
+    }
+  })
+
+  it('birthday person sees no contributions at all, even if they were covered by someone', () => {
+    const pool = makePool()
+    const birthdayId = pool.birthdayUserId
+    const payer = randomUUID()
+    const wishlistItemId = randomUUID()
+    const contribution = makeContribution(pool.id, {
+      paidBy: payer, onBehalfOf: [payer, birthdayId], amount: 150, wishlistItemId,
+    })
+    const view = GiftPoolViewPolicy.view({
+      pool,
+      contributions: [contribution],
+      contributorIds: [payer, birthdayId],
+      nonContributors: [],
+      totalRaised: 150,
+      viewer: viewerUser('member', birthdayId),
+    })
+    expect(view.scope).toBe('member')
+    if (view.scope === 'member') {
+      // The brief is explicit: birthday person never sees who contributed
+      // towards which item or any amounts — not even the "Covered by {payer}"
+      // card, because that leaks the fact that a contribution was made.
+      expect(view.contributions).toEqual([])
+      expect(view.yourTotal).toBe(0)
+    }
+  })
 })

@@ -70,6 +70,7 @@ export class GiftPoolViewPolicy {
     }
 
     const viewerId = input.viewer.id
+    const isBirthdayPerson = viewerId === input.pool.birthdayUserId
     const myContributions: IGiftContribution[] = []
     let yourTotal = 0
 
@@ -77,15 +78,21 @@ export class GiftPoolViewPolicy {
       const isPayer = contribution.paidBy === viewerId
       const isCovered = !isPayer && contribution.onBehalfOf.includes(viewerId)
       if (isPayer) {
+        // Payer sees their own contribution — including which wishlist item
+        // they picked. The birthday person is never the payer on their own
+        // pool, so this still never exposes `wishlistItemId` to them.
         myContributions.push(contribution)
         if (contribution.status === 'CONFIRMED') yourTotal += contribution.amount
-      } else if (isCovered) {
+      } else if (isCovered && !isBirthdayPerson) {
+        // Covered members see "Covered by {payer}" with no amount, no notes,
+        // no wishlist-item link. The payer's choice stays private.
         myContributions.push({
           ...contribution,
           amount: 0,
           onBehalfOf: [viewerId],
           note: undefined,
           reference: undefined,
+          wishlistItemId: undefined,
           coveredByPayerId: contribution.paidBy,
         } as IGiftContribution & { coveredByPayerId: string })
       }

@@ -7,6 +7,7 @@ export interface IFeatureFlags {
   readonly wishesWall: boolean
   readonly sharedLists: boolean
   readonly paymentsLedger: boolean
+  readonly wishlists: boolean
 }
 
 export const DEFAULT_FEATURE_FLAGS: IFeatureFlags = {
@@ -18,6 +19,7 @@ export const DEFAULT_FEATURE_FLAGS: IFeatureFlags = {
   wishesWall: false,
   sharedLists: false,
   paymentsLedger: false,
+  wishlists: false,
 }
 
 export const FEATURE_FLAG_LABELS: Record<keyof IFeatureFlags, string> = {
@@ -29,4 +31,5 @@ export const FEATURE_FLAG_LABELS: Record<keyof IFeatureFlags, string> = {
   wishesWall: 'Wishes wall',
   sharedLists: 'Shared lists & potluck',
   paymentsLedger: 'Payments ledger',
+  wishlists: 'Birthday wishlists',
 }

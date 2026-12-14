@@ -103,6 +103,9 @@ export const ROUTE_POLICIES: Readonly<Record<string, IRouteRequirement>> = {
   // Payments ledger (flag-gated)
   '/api/ledger': { policy: ANY_APPROVED, notes: 'Members see own entries; managers/admin see all' },
   '/api/ledger/adjust': { policy: ADMIN_OR_MANAGER, notes: 'Post an adjusting entry (append-only)' },
+  // Birthday wishlists (flag-gated)
+  '/api/events/:eventId/wishlist': { policy: ANY_APPROVED, notes: 'GET any approved; POST by birthday person or admin inside handler' },
+  '/api/wishlist/:id': { policy: ANY_APPROVED, notes: 'PATCH/DELETE owner or admin inside handler; hide-flag admin only' },
 }
 
 export function policyFor(path: string): IRouteRequirement | null {

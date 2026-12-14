@@ -13,6 +13,7 @@ describe('FeatureFlags', () => {
       wishesWall: false,
       sharedLists: false,
       paymentsLedger: false,
+      wishlists: false,
     })
   })
 

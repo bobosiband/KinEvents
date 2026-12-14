@@ -121,6 +121,7 @@ export class GiftPoolService {
     paymentMethod?: string
     reference?: string
     note?: string
+    wishlistItemId?: string
   }): Promise<IGiftContribution> {
     const pool = await this.requirePool(input.poolId)
     if (pool.status === 'closed') throw new Error('This gift pool is closed')
@@ -143,6 +144,7 @@ export class GiftPoolService {
       createdAt: now,
       status: 'PENDING_VERIFICATION',
       submittedAt: now,
+      wishlistItemId: input.wishlistItemId,
     }
 
     await this.insertContribution(contribution)
@@ -159,6 +161,7 @@ export class GiftPoolService {
     paymentMethod?: string
     reference?: string
     note?: string
+    wishlistItemId?: string
   }): Promise<IGiftContribution> {
     const pool = await this.requirePool(input.poolId)
     if (pool.status === 'closed') throw new Error('This gift pool is closed')
@@ -191,6 +194,7 @@ export class GiftPoolService {
       recordedBy: input.recordedBy,
       verifiedBy: input.recordedBy,
       verifiedAt: now,
+      wishlistItemId: input.wishlistItemId,
     }
 
     await this.insertContribution(contribution)

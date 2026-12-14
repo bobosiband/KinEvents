@@ -51,6 +51,8 @@ import sharedListItemsHandler from '../api/lists/[listId]/items'
 import sharedListItemClaimHandler from '../api/lists/items/[itemId]/claim'
 import ledgerListHandler from '../api/ledger/index'
 import ledgerAdjustHandler from '../api/ledger/adjust'
+import wishlistForEventHandler from '../api/events/[eventId]/wishlist'
+import wishlistByIdHandler from '../api/wishlist/[id]'
 import chatMessagesHandler from '../api/chat/messages/index'
 import chatMessagesReadHandler from '../api/chat/messages/read'
 import chatMessageByIdHandler from '../api/chat/messages/[id]'
@@ -138,6 +140,8 @@ export const routes = [
   { method: 'all', path: '/api/lists/items/:itemId/claim', handler: sharedListItemClaimHandler },
   { method: 'all', path: '/api/ledger/adjust', handler: ledgerAdjustHandler },
   { method: 'all', path: '/api/ledger', handler: ledgerListHandler },
+  { method: 'all', path: '/api/events/:eventId/wishlist', handler: wishlistForEventHandler },
+  { method: 'all', path: '/api/wishlist/:id', handler: wishlistByIdHandler },
 ] as const
 
 function toVercelHandler(handler: VercelHandler) {
