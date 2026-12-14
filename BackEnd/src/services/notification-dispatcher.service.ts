@@ -185,9 +185,9 @@ export class NotificationDispatcherService {
     await emailDispatcher.onBirthdayWish(user)
   }
 
-  async onBirthdayReminder(birthdayUser: IUser, notifyUser: IUser, daysUntil: number): Promise<void> {
+  async onBirthdayReminder(birthdayUser: IUser, notifyUser: IUser, daysUntil: number, eventId?: string): Promise<void> {
     await Promise.all([
-      emailDispatcher.onBirthdayReminder(birthdayUser, notifyUser, daysUntil),
+      emailDispatcher.onBirthdayReminder(birthdayUser, notifyUser, daysUntil, eventId),
       whatsappDispatcher.onBirthdayReminder(birthdayUser, notifyUser, daysUntil),
     ])
   }

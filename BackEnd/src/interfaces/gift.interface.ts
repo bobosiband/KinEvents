@@ -38,4 +38,5 @@ export interface IGiftContribution {
   rejectionReason?: string
   recordedBy?: string // admin userId, set when an admin logs the payment on someone's behalf
   coveredByPayerId?: string // populated only on the member view when another user covered them
+  wishlistItemId?: string // optional link to a wishlist item; set when the contributor picked a "towards:"
 }

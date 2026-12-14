@@ -70,6 +70,9 @@ Parameters:
   FeaturePaymentsLedger:
     Type: String
     Default: "false"
+  FeatureWishlists:
+    Type: String
+    Default: "false"
 
 Resources:
   KinEventsFunction:
@@ -96,6 +99,7 @@ Resources:
           FEATURE_WISHES_WALL: !Ref FeatureWishesWall
           FEATURE_SHARED_LISTS: !Ref FeatureSharedLists
           FEATURE_PAYMENTS_LEDGER: !Ref FeaturePaymentsLedger
+          FEATURE_WISHLISTS: !Ref FeatureWishlists
       Events:
         ApiProxy:
           Type: Api
@@ -133,6 +137,7 @@ Resources:
           FEATURE_WISHES_WALL: !Ref FeatureWishesWall
           FEATURE_SHARED_LISTS: !Ref FeatureSharedLists
           FEATURE_PAYMENTS_LEDGER: !Ref FeaturePaymentsLedger
+          FEATURE_WISHLISTS: !Ref FeatureWishlists
       Events:
         Daily07Sydney:
           Type: ScheduleV2

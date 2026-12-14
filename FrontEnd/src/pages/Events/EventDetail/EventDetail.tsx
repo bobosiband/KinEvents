@@ -18,6 +18,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { usePermissions } from '@/hooks/usePermissions'
 import { useUsers } from '@/features/users/hooks/useUsers'
 import { GiftPoolWidget } from '@/features/gifts/components/GiftPoolWidget'
+import { WishlistWidget } from '@/features/wishlists/components/WishlistWidget'
 import type { EventPayload, RSVPStatus } from '@/features/events/types/event.types'
 
 type ValidationErrorLike = {
@@ -125,13 +126,24 @@ export function EventDetail() {
       </Card>
 
       {event.data.type === 'birthday' && user && (
-        <GiftPoolWidget
-          eventId={event.data.id}
-          birthdayUserId={event.data.birthdayUserId ?? event.data.createdBy}
-          currentUser={user}
-          allUsers={allUsers}
-          isAdmin={user.role === 'admin'}
-        />
+        <>
+          <section id="wishlist" aria-labelledby="wishlist-heading">
+            <h2 id="wishlist-heading" className="sr-only">Wishlist</h2>
+            <WishlistWidget
+              eventId={event.data.id}
+              birthdayUserId={event.data.birthdayUserId ?? event.data.createdBy}
+              currentUserId={user.id}
+              currentUserRole={user.role}
+            />
+          </section>
+          <GiftPoolWidget
+            eventId={event.data.id}
+            birthdayUserId={event.data.birthdayUserId ?? event.data.createdBy}
+            currentUser={user}
+            allUsers={allUsers}
+            isAdmin={user.role === 'admin'}
+          />
+        </>
       )}
 
       <Modal title="Edit Event" open={editing} onClose={() => setEditing(false)}>

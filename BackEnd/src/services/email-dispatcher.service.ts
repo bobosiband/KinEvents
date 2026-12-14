@@ -1,4 +1,6 @@
 import { emailService } from './email.service'
+import { wishlistService } from './wishlist.service'
+import { featureFlags } from '../config/FeatureFlags'
 import type { IUser } from '../interfaces/user.interface'
 import type { IEvent } from '../interfaces/event.interface'
 import type { IAccessRequest } from '../interfaces/auth.interface'
@@ -356,26 +358,43 @@ class EmailDispatcherService {
   }
 
   /**
-   * Sends birthday reminder email.
+   * Sends birthday reminder email. When the wishlists feature is on
+   * and the celebrant has an active wishlist for this event, the
+   * payload carries a `wishlistUrl` the template renders as a "See
+   * {name}'s wishlist" link.
    */
-  async onBirthdayReminder(birthdayUser: IUser, notifyUser: IUser, daysUntil: number): Promise<void> {
+  async onBirthdayReminder(birthdayUser: IUser, notifyUser: IUser, daysUntil: number, eventId?: string): Promise<void> {
     if (!this.shouldSendEmail(notifyUser, 'all')) {
       console.log(`[EMAIL] Skipping birthday-reminder email for ${notifyUser.id} - user preferences`)
       return
     }
 
+    const payload: Record<string, string> = {
+      recipientName: notifyUser.name,
+      // EmailService contract: expects `birthdayName` and `daysUntil` as a
+      // string. Prior field name `birthdayPersonName` + numeric daysUntil
+      // both failed requireString() on the EmailService side so this email
+      // was silently dropped for every recipient.
+      birthdayName: birthdayUser.name,
+      daysUntil: String(daysUntil),
+    }
+
+    if (featureFlags.wishlists && eventId) {
+      try {
+        const count = await wishlistService.countActiveForEvent(eventId)
+        if (count > 0) {
+          const base = (process.env.APP_URL ?? 'https://kinevents.vercel.app').replace(/\/$/, '')
+          payload.wishlistUrl = `${base}/events/${eventId}#wishlist`
+        }
+      } catch (error) {
+        console.error(`[EMAIL] wishlist link lookup failed for ${eventId}:`, error)
+      }
+    }
+
     try {
       await emailService.sendTemplate(
         'birthday-reminder',
-        {
-          recipientName: notifyUser.name,
-          // EmailService contract: expects `birthdayName` and `daysUntil` as a
-          // string. Prior field name `birthdayPersonName` + numeric daysUntil
-          // both failed requireString() on the EmailService side so this email
-          // was silently dropped for every recipient.
-          birthdayName: birthdayUser.name,
-          daysUntil: String(daysUntil),
-        },
+        payload,
         { name: notifyUser.name, email: notifyUser.email },
         notifyUser.id
       )

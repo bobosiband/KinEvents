@@ -46,6 +46,7 @@ export interface GiftContribution {
   rejectionReason?: string
   recordedBy?: string
   coveredByPayerId?: string
+  wishlistItemId?: string
 }
 
 export interface FullGiftPoolView {
@@ -89,6 +90,7 @@ export interface ContributePayload {
   paymentMethod?: PaymentMethod
   reference?: string
   note?: string
+  wishlistItemId?: string
 }
 
 export interface ConfirmReceivedPayload {
@@ -102,4 +104,5 @@ export interface RecordContributionPayload {
   paymentMethod?: PaymentMethod
   reference?: string
   note?: string
+  wishlistItemId?: string
 }
