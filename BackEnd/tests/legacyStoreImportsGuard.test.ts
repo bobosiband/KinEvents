@@ -63,6 +63,7 @@ const ALLOWED_FILES: ReadonlySet<string> = new Set<string>([
   'BackEnd/api/me/calendar-feed.ts',
   'BackEnd/api/me/ics/rotate.ts',
   'BackEnd/api/events/[eventId]/wishlist.ts',
+  'BackEnd/api/polls/index.ts',
 ])
 
 function toRepoRelative(path: string): string {

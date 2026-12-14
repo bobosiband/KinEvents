@@ -15,6 +15,7 @@ import { BirthdayCard } from '@/components/cards/BirthdayCard'
 import { Loader } from '@/components/feedback/Loader'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { getInitials, nameToColor } from '@/utils/avatarUtils'
+import { PollsSection } from '@/features/polls/components/PollsSection'
 import { useState } from 'react'
 
 export function Home() {
@@ -183,6 +184,10 @@ export function Home() {
           </div>
         </motion.div>
       )}
+
+      {user ? (
+        <PollsSection currentUserId={user.id} currentUserRole={user.role} />
+      ) : null}
 
       <section>
         <div className="flex items-center justify-between mb-3">
